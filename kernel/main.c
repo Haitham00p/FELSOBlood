@@ -1,17 +1,35 @@
 #include <stdint.h>
-static volatile uint16_t *const vga = (volatile uint16_t *)0xB8000;
-static void put(const char *s, unsigned row, uint8_t color) {
-    unsigned i = 0;
-    while (s[i] && i < 80) {
-        vga[row * 80 + i] = ((uint16_t)color << 8) | (uint8_t)s[i];
-        ++i;
+#include "bootinfo.h"
+#include "framebuffer.h"
+#include "terminal.h"
+
+#define C_BG       0x07111Fu
+#define C_CYAN     0x42D9FFu
+#define C_WHITE    0xEAF6FFu
+#define C_GREEN    0x72F1B8u
+#define C_MUTED    0x8295A8u
+#define C_PANEL    0x101E2Cu
+
+void kernel_main(const fb_boot_info_t *boot) {
+    if (!FbInit32(boot)) {
+        for (;;) __asm__ volatile ("cli; hlt");
     }
-}
-void kernel_main(void) {
-    for (unsigned i = 0; i < 2000; ++i) vga[i] = 0x0720;
-    put("FELSOBlood", 2, 0x0B);
-    put("BIOS MBR -> Stage 2 -> x86-64 long mode -> kernel", 4, 0x0F);
-    put("Kernel entry reached successfully.", 5, 0x0A);
-    put("Blood compiler/runtime integration is a separate pending stage.", 7, 0x0E);
+
+    FbCleanScreen32(C_BG);
+    FbFillRect32(0, 0, FbGetWidth32(), 42, C_PANEL);
+    FbFillRect32(0, 40, FbGetWidth32(), 2, C_CYAN);
+    FbPrintString32("FELSOBLOOD  /  KERNEL CONSOLE", 24, 13, C_CYAN);
+    FbPrintString32("BIOS MBR  >  STAGE 2  >  VBE LFB  >  x86-64", 24, 58, C_MUTED);
+
+    TerminalInit32();
+    TerminalSetCursor32(24, 112);
+    TerminalWrite32("FELSOBlood framebuffer terminal initialized.\n", C_GREEN);
+    TerminalWrite32("NullOS terminal core adapted to a BIOS/VBE boot path.\n", C_WHITE);
+    TerminalWrite32("Framebuffer: ", C_MUTED);
+    TerminalIntWrite32(FbGetWidth32(), C_WHITE);
+    TerminalWrite32(" x ", C_MUTED);
+    TerminalIntWrite32(FbGetHeight32(), C_WHITE);
+    TerminalWrite32(" pixels; 32 bpp.\n", C_MUTED);
+    TerminalWrite32("Terminal ready.\n", C_CYAN);
     for (;;) __asm__ volatile ("hlt");
 }
