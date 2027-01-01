@@ -41,6 +41,7 @@ static void render_all(void){
         row_dirty[y]=0;
     }
     if(split)FrDrawLine32((cols/2u)*8u-1u,0,(cols/2u)*8u-1u,rows*16u-1u,0x707070u);
+    FbPresent32();
 }
 static void invalidate(uint32_t x,uint32_t y){if(x<cols&&y<rows){cells[y][x].dirty=1;row_dirty[y]=1;}}
 static void clear_cell(uint32_t x,uint32_t y,uint32_t color){
