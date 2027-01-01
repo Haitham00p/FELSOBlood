@@ -2,6 +2,8 @@
 #include "boot/bootinfo.h"
 #include "video/framebuffer.h"
 #include "terminal/terminal.h"
+#include "arch/x86_64/interrupts.h"
+#include "arch/x86_64/pit.h"
 
 #define C_BG       0x07111Fu
 #define C_CYAN     0x42D9FFu
@@ -14,6 +16,9 @@ void kernel_main(const fb_boot_info_t *boot) {
     if (!FbInit32(boot)) {
         for (;;) __asm__ volatile ("cli; hlt");
     }
+
+    InterruptInit();
+    PitInit(100);
 
     TerminalInit32();
     TerminalClear32(C_BG);
