@@ -104,12 +104,18 @@ vbe_find_mode:
     mov ax, [0x5110]              ; BytesPerScanLine
     mov [0x600C], ax
     mov byte [0x600E], 32         ; BitsPerPixel
-    mov byte [0x600F], [0x511F]   ; RedMaskSize
-    mov byte [0x6010], [0x5120]   ; RedFieldPosition
-    mov byte [0x6011], [0x5121]   ; GreenMaskSize
-    mov byte [0x6012], [0x5122]   ; GreenFieldPosition
-    mov byte [0x6013], [0x5123]   ; BlueMaskSize
-    mov byte [0x6014], [0x5124]   ; BlueFieldPosition
+    mov al, [0x511F]
+    mov [0x600F], al
+    mov al, [0x5120]
+    mov [0x6010], al
+    mov al, [0x5121]
+    mov [0x6011], al
+    mov al, [0x5122]
+    mov [0x6012], al
+    mov al, [0x5123]
+    mov [0x6013], al
+    mov al, [0x5124]
+    mov [0x6014], al
     clc
     ret
 .fail:
