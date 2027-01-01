@@ -26,6 +26,7 @@ start:
     mov dl, [boot_drive]
     jmp 0x0000:0x8000
 disk_error:
+    cld
     mov si, msg
 .print:
     lodsb
