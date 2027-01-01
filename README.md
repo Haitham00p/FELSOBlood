@@ -14,9 +14,20 @@ The kernel entry clears `.bss`, passes the framebuffer handoff structure to `ker
 
 The framebuffer layer provides pixel, rectangle, line, glyph, scaled-glyph, and string drawing. It honors the VBE pitch and RGB channel masks rather than assuming that every scanline is tightly packed.
 
-The NullOS-inspired terminal API is in `kernel/terminal.h` and `kernel/terminal.c`. It includes character/string output, batching, integer and hexadecimal output, clear, cursor positioning, backspace, newline, scrolling, input-line redraw, split panes, and cursor refresh. The 8x16 bitmap font is in `kernel/font.c`.
+The NullOS-inspired terminal API is in `kernel/drivers/terminal/terminal.h` and `kernel/drivers/terminal/terminal.c`. It includes character/string output, batching, integer and hexadecimal output, clear, cursor positioning, backspace, newline, scrolling, input-line redraw, split panes, and cursor refresh. The 8x16 bitmap font is in `kernel/drivers/video/font.c`.
 
 The framebuffer uses a statically reserved 1920×1080 back buffer and dirty-rectangle presentation, so terminal and drawing operations are composed off-screen and only the changed bounding region is copied to the VBE front buffer. The public terminal header also exposes a lightweight screen-state snapshot and 64-bit signed, unsigned, hexadecimal, and pointer formatting helpers. The terminal is currently output-only; keyboard input and a timer-driven cursor tick can be wired after the interrupt subsystem exists.
+
+## Source layout
+
+- `boot/bios/`: BIOS MBR and second-stage loader.
+- `kernel/arch/x86_64/`: CPU entry and architecture-specific assembly.
+- `kernel/core/`: kernel initialization and top-level orchestration.
+- `kernel/drivers/video/`: VBE framebuffer renderer and bitmap font.
+- `kernel/drivers/terminal/`: terminal state, text rendering, and console operations.
+- `kernel/include/boot/`: shared boot handoff structures.
+- `kernel/linker.ld`: kernel ELF memory layout.
+- `Makefile`: root build orchestration.
 
 ## Build
 
