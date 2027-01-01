@@ -82,8 +82,14 @@ vbe_find_mode:
     int 0x10
     cmp ax, 0x004F
     jne .next_mode
+    test word [0x5100], 0x0001
+    jz .next_mode
+    test word [0x5100], 0x0010
+    jz .next_mode
     test word [0x5100], 0x0080
     jz .next_mode
+    cmp byte [0x511B], 6       ; Direct-color memory model.
+    jne .next_mode
     cmp byte [0x5119], 32
     jne .next_mode
     cmp word [0x5112], 1920
