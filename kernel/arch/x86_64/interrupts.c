@@ -27,6 +27,7 @@ typedef struct __attribute__((packed)) {
 typedef void (*stub_fn)(void);
 
 extern void *InterruptStubTable[48];
+extern void isr_default(void);
 
 static idt_entry_t idt[IDT_ENTRIES] __attribute__((aligned(16)));
 static irq_handler_t irq_handlers[16];
@@ -90,6 +91,8 @@ void InterruptInit(void) {
         words[1] = 0;
     }
 
+    for (uint32_t i = 0; i < IDT_ENTRIES; ++i)
+        IdtSetGate((uint8_t)i, (uintptr_t)isr_default);
     for (uint32_t i = 0; i < 48; ++i)
         IdtSetGate((uint8_t)i, (uintptr_t)((stub_fn *)InterruptStubTable)[i]);
 
@@ -182,5 +185,13 @@ void InterruptDispatch(interrupt_frame_t *frame) {
         if (irq >= 8)
             outb(PIC2_COMMAND, PIC_EOI);
         outb(PIC1_COMMAND, PIC_EOI);
+        return;
     }
+
+    /* Reserved/unexpected vectors land here instead of triple-faulting. */
+    InterruptDisable();
+    TerminalWrite32("\\n[FATAL] Unexpected interrupt vector: ", 0xFF6060u);
+    TerminalIntWrite32((uint32_t)vector, 0xFFFFFFFFu);
+    TerminalWrite32("\\nCPU halted.\\n", 0xFF6060u);
+    for (;;) __asm__ volatile ("hlt");
 }
