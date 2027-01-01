@@ -134,7 +134,7 @@ protected_mode:
     ; PML4=0x9000, PDPT=0xA000, PDs=0xB000..0xE000.
     mov edi, 0x9000
     xor eax, eax
-    mov ecx, 5120
+    mov ecx, 6144
     rep stosd
     mov dword [0x9000], 0xA003
     mov dword [0xA000], 0xB003
