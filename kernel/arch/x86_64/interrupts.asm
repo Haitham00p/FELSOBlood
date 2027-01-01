@@ -3,6 +3,7 @@ DEFAULT REL
 SECTION .text
 EXTERN InterruptDispatch
 GLOBAL InterruptStubTable
+GLOBAL isr_default
 
 %macro ISR_NOERR 1
 GLOBAL isr_%1
@@ -57,6 +58,12 @@ ISR_NOERR 31
     ISR_NOERR vec
     %assign vec vec+1
 %endrep
+
+GLOBAL isr_default
+isr_default:
+    push qword 0
+    push qword 255
+    jmp isr_common
 
 isr_common:
     cld
