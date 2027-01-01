@@ -7,7 +7,7 @@ EXTERN __bss_end
 _start:
     cli
     cld
-    mov rsp, 0x90000
+    mov rsp, 0x1000000
     and rsp, -16
     xor rbp, rbp
     lea rdi, [rel __bss_start]
