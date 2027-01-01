@@ -86,6 +86,10 @@ vbe_find_mode:
     jz .next_mode
     cmp byte [0x5119], 32
     jne .next_mode
+    cmp word [0x5112], 1920
+    ja .next_mode
+    cmp word [0x5114], 1080
+    ja .next_mode
     mov ax, [candidate_mode]
     mov bx, ax
     or bx, 0x4000
@@ -125,6 +129,7 @@ vbe_find_mode:
 
 BITS 32
 protected_mode:
+    cld
     mov ax, DATA32
     mov ds, ax
     mov es, ax
