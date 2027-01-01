@@ -56,6 +56,7 @@ print_error:
 ; VBE controller info at 0x5000, mode info at 0x5100.
 ; Select first supported 32bpp linear-framebuffer mode.
 vbe_find_mode:
+    mov dword [0x5000], 0x32454256 ; Request VBE 2.x controller data ('VBE2').
     mov ax, 0x4F00
     mov di, 0x5000
     int 0x10
