@@ -190,8 +190,8 @@ void InterruptDispatch(interrupt_frame_t *frame) {
 
     /* Reserved/unexpected vectors land here instead of triple-faulting. */
     InterruptDisable();
-    TerminalWrite32("\\n[FATAL] Unexpected interrupt vector: ", 0xFF6060u);
+    TerminalWrite32("\n[FATAL] Unexpected interrupt vector: ", 0xFF6060u);
     TerminalIntWrite32((uint32_t)vector, 0xFFFFFFFFu);
-    TerminalWrite32("\\nCPU halted.\\n", 0xFF6060u);
+    TerminalWrite32("\nCPU halted.\n", 0xFF6060u);
     for (;;) __asm__ volatile ("hlt");
 }
