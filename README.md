@@ -25,7 +25,7 @@ The framebuffer uses a statically reserved 1920×1080 back buffer and dirty-rect
 - `kernel/core/`: kernel initialization and top-level orchestration.
 - `kernel/drivers/video/`: VBE framebuffer renderer and bitmap font.
 - `kernel/drivers/terminal/`: terminal state, text rendering, and console operations.
-- `kernel/include/boot/`: shared boot handoff structures.
+- `kernel/include/`: public interfaces grouped by subsystem (`boot/`, `video/`, and `terminal/`).
 - `kernel/linker.ld`: kernel ELF memory layout.
 - `Makefile`: root build orchestration.
 
