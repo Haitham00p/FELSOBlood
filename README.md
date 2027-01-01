@@ -1,43 +1,48 @@
 # FELSOBlood
 
-A BIOS Legacy / MBR-only x86-64 boot experiment. UEFI, GPT and GRUB are out of scope.
+FELSOBlood is a freestanding x86-64 operating-system bring-up project. The current boot path is **legacy BIOS + MBR only**; it does not use UEFI, GPT, GRUB, or Limine.
 
-## Raw disk layout
+## Boot and graphics path
 
-| LBA | Contents | Physical destination |
-|---:|---|---|
-| 0 | 512-byte MBR boot sector | 0x7C00 (BIOS) |
-| 1-4 | Stage 2, 2048 bytes | 0x8000 |
-| 5-68 | Kernel payload, maximum 32 KiB | 0x10000 |
+`BIOS → MBR (LBA 0) → Stage 2 (LBA 1–8) → VBE linear framebuffer → x86-64 long mode → kernel`
 
-The MBR checks BIOS INT 13h Extensions (EDD), loads Stage 2 and jumps to it.
-Stage 2 loads the kernel, enables A20, installs a GDT, builds an identity map
-for the first GiB using 2 MiB pages, enables PAE and long mode, then jumps to
-0x10000. The 64-bit entry establishes a stack and calls the freestanding C kernel.
+Stage 2 uses BIOS EDD reads to load the kernel, asks VBE for a supported 32-bpp linear-framebuffer mode, records its physical address, dimensions, pitch, and RGB channel layout at physical address `0x6000`, then enables paging and long mode. The bootstrap page tables identity-map the first 4 GiB with 2 MiB pages so a typical 32-bit VBE framebuffer physical address is accessible.
 
-## Requirements
+The kernel entry clears `.bss`, passes the framebuffer handoff structure to `kernel_main`, and initializes the graphics and terminal layers.
 
-- NASM
-- GCC with x86-64 code generation
-- GNU binutils (ld, objcopy, readelf)
-- make, dd, truncate
-- QEMU x86 system emulator
+## Terminal and framebuffer
 
-## Build and run
+The framebuffer layer provides pixel, rectangle, line, glyph, scaled-glyph, and string drawing. It honors the VBE pitch and RGB channel masks rather than assuming that every scanline is tightly packed.
 
-    make
-    make check
-    make run
+The NullOS-inspired terminal API is in `kernel/terminal.h` and `kernel/terminal.c`. It includes character/string output, batching, integer and hexadecimal output, clear, cursor positioning, backspace, newline, scrolling, input-line redraw, split panes, and cursor refresh. The 8x16 bitmap font is in `kernel/font.c`.
 
-## Current limits
+This is a direct-front-buffer implementation for the initial bring-up stage; a heap-backed compositor, double buffering, keyboard input, and a timer-driven cursor tick can be added after the memory manager and interrupt subsystem exist.
 
-- This is a flat raw-disk layout, not a partitioned disk. The 64-byte MBR
-  partition-table area is zeroed; BIOS booting itself does not require partitions.
-- The loader requires BIOS EDD support.
-- The kernel payload is capped at 32 KiB and loaded at physical 0x10000.
-- The C kernel is only a bring-up proof, not a finished operating system.
-- Blood has not yet been integrated into the freestanding target. Do not claim
-  that the kernel is compiled from Blood until a bare-metal x86-64 compiler
-  backend and runtime strategy are verified.
+## Build
 
-This project intentionally uses BIOS + MBR only. No UEFI boot path is provided.
+Requirements: NASM, GCC/binutils with x86-64 support, Make, and QEMU with a VBE-capable standard VGA device.
+
+```sh
+make
+make check
+make run
+```
+
+The raw image layout is:
+
+| LBA | Contents |
+|---:|---|
+| 0 | 512-byte MBR boot sector |
+| 1–8 | 4096-byte Stage 2 |
+| 9–135 | Kernel payload area (127 sectors maximum) |
+
+The kernel must fit in 65,024 bytes because the current Stage 2 reads 127 sectors in one EDD request. The MBR has an empty partition table: this image is a BIOS-bootable raw disk layout, not yet a partitioned disk with a filesystem.
+
+## Important limitations
+
+- VBE mode enumeration requires a BIOS that exposes a 32-bpp linear framebuffer. If none is available, Stage 2 stops with a diagnostic.
+- The bootstrap maps physical addresses only in the first 4 GiB. This is sufficient for the current 32-bit VBE physical framebuffer handoff, but is not a general physical-memory manager.
+- The terminal is currently output-only. Keyboard input and a shell are not wired into this kernel yet.
+- Blood compiler/runtime integration is still separate work; the current kernel is C bring-up code.
+
+NullOS-derived terminal/font material is adapted under the repository's GPL-3.0 license.
