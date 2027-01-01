@@ -2,12 +2,22 @@
 #define FELSOBLOOD_TERMINAL_H
 #include <stdint.h>
 #include <stdbool.h>
+typedef struct {
+    uint32_t cols, rows;
+    uint32_t cursor_col, cursor_row;
+    uint32_t framebuffer_width, framebuffer_height, framebuffer_pitch_pixels;
+} term_screen_t;
+term_screen_t *TerminalGetScreen(void);
 void TerminalInit32(void);
 void TerminalPutChar32(char c,uint32_t color);
 void TerminalWrite32(const char *str,uint32_t color);
 void TerminalBeginBatch32(void);
 void TerminalEndBatch32(void);
 void TerminalIntWrite32(uint64_t value,uint32_t color);
+void TerminalWriteUInt64(uint64_t value,uint32_t color);
+void TerminalWriteInt64(int64_t value,uint32_t color);
+void TerminalWriteHex64(uint64_t value,uint32_t color);
+void TerminalWritePointer(const void *ptr,uint32_t color);
 void TerminalClear32(uint32_t color);
 void TerminalSetCursor32(uint32_t x,uint32_t y);
 void TerminalGetCursor32(uint32_t *x,uint32_t *y);
