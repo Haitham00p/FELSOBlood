@@ -148,7 +148,7 @@ vbe_find_mode:
     jne .next_mode
 
     ; Boot framebuffer handoff block at physical 0x6000.
-    mov dword [0x6000], 0x46424F4F ; "FOBF"
+    mov dword [0x6000], 0x46424F4F ; shared boot-info signature
     mov eax, [0x5128]             ; PhysBasePtr
     mov [0x6004], eax
     mov ax, [0x5112]              ; XResolution
