@@ -7,7 +7,7 @@ start:
     mov es, ax
     mov ss, ax
     mov sp, 0x7C00
-    sti
+    cld
     mov [boot_drive], dl
     mov ah, 0x41
     mov bx, 0x55AA
@@ -43,7 +43,7 @@ msg: db 'FELSOBlood: disk read failed', 0
 align 4
 dap:
     db 0x10, 0
-    dw 4
+    dw 8
     dw 0x8000, 0
     dq 1
 times 446-($-$$) db 0
