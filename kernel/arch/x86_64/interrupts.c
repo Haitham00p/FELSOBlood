@@ -163,7 +163,7 @@ void InterruptDispatch(interrupt_frame_t *frame) {
         TerminalWrite32("\n[FATAL] CPU exception: ", 0xFF6060u);
         TerminalIntWrite32((uint32_t)vector, 0xFFFFFFFFu);
         TerminalWrite32("  error=0x", 0xFFB86Bu);
-        TerminalHexWrite32((uint32_t)frame->error_code, 0xFFFFFFFFu);
+        TerminalWriteHex64(frame->error_code, 0xFFFFFFFFu);
         TerminalWrite32("\nCPU halted.\n", 0xFF6060u);
         for (;;) __asm__ volatile ("hlt");
     }
