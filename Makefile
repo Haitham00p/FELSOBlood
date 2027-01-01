@@ -17,6 +17,9 @@ LDFLAGS := -m elf_x86_64 -nostdlib -z max-page-size=0x1000 -T kernel/linker.ld
 
 KERNEL_OBJECTS := \
 	$(BUILD)/kernel/arch/x86_64/entry.o \
+	$(BUILD)/kernel/arch/x86_64/interrupts.o \
+	$(BUILD)/kernel/arch/x86_64/interrupts_c.o \
+	$(BUILD)/kernel/arch/x86_64/pit.o \
 	$(BUILD)/kernel/core/main.o \
 	$(BUILD)/kernel/drivers/video/framebuffer.o \
 	$(BUILD)/kernel/drivers/video/font.o \
@@ -40,6 +43,14 @@ $(STAGE2): $(BOOT_DIR)/stage2.asm | $(BUILD)
 $(BUILD)/kernel/arch/x86_64/entry.o: $(KERNEL_DIR)/arch/x86_64/entry.asm
 	mkdir -p $(@D)
 	$(NASM) -f elf64 $< -o $@
+
+$(BUILD)/kernel/arch/x86_64/interrupts.o: $(KERNEL_DIR)/arch/x86_64/interrupts.asm
+	mkdir -p $(@D)
+	$(NASM) -f elf64 $< -o $@
+
+$(BUILD)/kernel/arch/x86_64/interrupts_c.o: $(KERNEL_DIR)/arch/x86_64/interrupts.c
+	mkdir -p $(@D)
+	$(CC) $(CFLAGS) -c $< -o $@
 
 $(BUILD)/kernel/%.o: $(KERNEL_DIR)/%.c
 	mkdir -p $(@D)
