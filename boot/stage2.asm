@@ -10,6 +10,8 @@ stage2_start:
     cld
     mov [boot_drive], dl
     sti
+    call cpu_check
+    jc cpu_error
 
     ; Load the kernel from LBA 9 (after MBR + 8-sector stage2).
     mov si, kernel_dap
@@ -37,6 +39,9 @@ stage2_start:
 disk_error:
     mov si, disk_msg
     jmp print_error
+cpu_error:
+    mov si, cpu_msg
+    jmp print_error
 no_vbe:
     mov si, vbe_msg
 print_error:
@@ -52,6 +57,44 @@ print_error:
     cli
     hlt
     jmp .halt
+
+; Verify CPUID, MSR, PAE and long-mode support before touching EFER.
+cpu_check:
+    pushfd
+    pop eax
+    mov [saved_flags], eax
+    xor eax, 0x00200000
+    push eax
+    popfd
+    pushfd
+    pop eax
+    xor eax, [saved_flags]
+    jz .fail
+    mov eax, [saved_flags]
+    push eax
+    popfd
+    mov eax, 0x80000000
+    cpuid
+    cmp eax, 0x80000001
+    jb .fail
+    mov eax, 0x80000001
+    cpuid
+    test edx, 1 << 29
+    jz .fail
+    mov eax, 1
+    cpuid
+    test edx, 1 << 5
+    jz .fail
+    test edx, 1 << 6
+    jz .fail
+    clc
+    ret
+.fail:
+    mov eax, [saved_flags]
+    push eax
+    popfd
+    stc
+    ret
 
 ; VBE controller info at 0x5000, mode info at 0x5100.
 ; Select first supported 32bpp linear-framebuffer mode.
@@ -191,10 +234,12 @@ long_mode:
 
 BITS 16
 boot_drive: db 0
+saved_flags: dd 0
 mode_list_off: dw 0
 mode_list_seg: dw 0
 candidate_mode: dw 0
 disk_msg: db 'FELSOBlood: kernel read failed', 0
+cpu_msg: db 'FELSOBlood: CPU needs CPUID, MSR, PAE and x86-64', 0
 vbe_msg: db 'FELSOBlood: no 32bpp VBE LFB mode', 0
 align 8
 kernel_dap:
