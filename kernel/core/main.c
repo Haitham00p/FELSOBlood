@@ -37,6 +37,11 @@ void kernel_main(const fb_boot_info_t *boot) {
     TerminalWrite32(" x ", C_MUTED);
     TerminalIntWrite32(FbGetHeight32(), C_WHITE);
     TerminalWrite32(" pixels; 32 bpp.\n", C_MUTED);
-    TerminalWrite32("Terminal ready.\n", C_CYAN);
+    TerminalWrite32("IDT + remapped PIC initialized.\n", C_GREEN);
+    TerminalWrite32("PIT channel 0 running at ", C_MUTED);
+    TerminalIntWrite32(PitGetFrequency(), C_WHITE);
+    TerminalWrite32(" Hz.\n", C_MUTED);
+    TerminalWrite32("Interrupts enabled.\n", C_CYAN);
+    InterruptEnable();
     for (;;) __asm__ volatile ("hlt");
 }
