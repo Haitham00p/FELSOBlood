@@ -17,11 +17,11 @@ void kernel_main(const fb_boot_info_t *boot) {
         for (;;) __asm__ volatile ("cli; hlt");
     }
 
-    InterruptInit();
-    PitInit(100);
-
     TerminalInit32();
     TerminalClear32(C_BG);
+
+    InterruptInit();
+    PitInit(100);
 
     FbFillRect32(0, 0, FbGetWidth32(), 42, C_PANEL);
     FbFillRect32(0, 40, FbGetWidth32(), 2, C_CYAN);
