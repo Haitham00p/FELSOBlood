@@ -16,7 +16,7 @@ The framebuffer layer provides pixel, rectangle, line, glyph, scaled-glyph, and 
 
 The NullOS-inspired terminal API is in `kernel/terminal.h` and `kernel/terminal.c`. It includes character/string output, batching, integer and hexadecimal output, clear, cursor positioning, backspace, newline, scrolling, input-line redraw, split panes, and cursor refresh. The 8x16 bitmap font is in `kernel/font.c`.
 
-The framebuffer uses a statically reserved 1920×1080 back buffer and dirty-rectangle presentation, so terminal and drawing operations are composed off-screen and only the changed bounding region is copied to the VBE front buffer. The terminal is currently output-only; keyboard input and a timer-driven cursor tick can be wired after the interrupt subsystem exists.
+The framebuffer uses a statically reserved 1920×1080 back buffer and dirty-rectangle presentation, so terminal and drawing operations are composed off-screen and only the changed bounding region is copied to the VBE front buffer. The public terminal header also exposes a lightweight screen-state snapshot and 64-bit signed, unsigned, hexadecimal, and pointer formatting helpers. The terminal is currently output-only; keyboard input and a timer-driven cursor tick can be wired after the interrupt subsystem exists.
 
 ## Build
 
