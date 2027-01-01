@@ -10,6 +10,7 @@ static uint8_t row_dirty[TERM_MAX_ROWS];
 static uint32_t cols,rows,cx,cy,bg_color=0x00000000u;
 static uint32_t batch_depth,active_pane;
 static bool initialized,split,cursor_visible=true;
+static uint32_t blink_ticks;
 static uint32_t pane_x[2],pane_y[2];
 static term_screen_t screen_info;
 static uint32_t pane_start(uint32_t p){return split&&p?cols/2u+1u:0u;}
@@ -132,7 +133,7 @@ void TerminalPrintHex64(uint64_t v){static const char h[]="0123456789ABCDEF";int
 void TerminalWriteScaled32(const char *s,uint32_t x,uint32_t y,uint32_t scale,uint32_t color){
     uint32_t start=x;if(!s||!scale||scale>16)return;while(*s){if(*s=='\n'){x=start;y+=16u*scale;}else{FbDrawCharScaled32((uint8_t)*s,x,y,scale,color);x+=8u*scale;}s++;}
 }
-void TerminalBlinkUpdate(void){if(!initialized)return;cursor_visible=!cursor_visible;invalidate(pane_start(active_pane)+cx,cy);if(!batch_depth)render_all();}
+void TerminalBlinkUpdate(void){if(!initialized)return;if(++blink_ticks<300u)return;blink_ticks=0;cursor_visible=!cursor_visible;invalidate(pane_start(active_pane)+cx,cy);if(!batch_depth)render_all();}
 void TerminalSetActivePane(uint32_t p){if(!initialized||p>1||(!split&&p))return;pane_x[active_pane]=cx;pane_y[active_pane]=cy;active_pane=p;cx=pane_x[p];cy=pane_y[p];if(cx>=pane_cols(p))cx=pane_cols(p)-1u;if(cy>=rows)cy=rows-1u;invalidate(pane_start(p)+cx,cy);if(!batch_depth)render_all();}
 uint32_t TerminalGetActivePane(void){return active_pane;}
 bool TerminalIsSplit(void){return split;}
