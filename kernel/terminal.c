@@ -11,6 +11,7 @@ static uint32_t cols,rows,cx,cy,bg_color=0x00000000u;
 static uint32_t batch_depth,active_pane;
 static bool initialized,split,cursor_visible=true;
 static uint32_t pane_x[2],pane_y[2];
+static term_screen_t screen_info;
 static uint32_t pane_start(uint32_t p){return split&&p?cols/2u+1u:0u;}
 static uint32_t pane_cols(uint32_t p){return split?(p?cols-cols/2u-1u:cols/2u):cols;}
 static uint32_t contrast(uint32_t fg,uint32_t bg){
@@ -47,6 +48,11 @@ static void invalidate(uint32_t x,uint32_t y){if(x<cols&&y<rows){cells[y][x].dir
 static void clear_cell(uint32_t x,uint32_t y,uint32_t color){
     if(x>=cols||y>=rows)return;
     cells[y][x].ch=' ';cells[y][x].fg=0xFFFFFFu;cells[y][x].bg=color;invalidate(x,y);
+}
+term_screen_t *TerminalGetScreen(void){
+    screen_info.cols=cols;screen_info.rows=rows;screen_info.cursor_col=cx;screen_info.cursor_row=cy;
+    screen_info.framebuffer_width=FbGetWidth32();screen_info.framebuffer_height=FbGetHeight32();
+    screen_info.framebuffer_pitch_pixels=FbGetPitchPixels32();return &screen_info;
 }
 void TerminalInit32(void){
     uint32_t x,y;cols=FbGetWidth32()/8u;rows=FbGetHeight32()/16u;
@@ -99,6 +105,20 @@ void TerminalSetCursor32(uint32_t x,uint32_t y){
     pane_x[active_pane]=cx;pane_y[active_pane]=cy;invalidate(pane_start(active_pane)+cx,cy);if(!batch_depth)render_all();
 }
 void TerminalGetCursor32(uint32_t *x,uint32_t *y){if(x)*x=cx*8u;if(y)*y=cy*16u;}
+void TerminalWriteUInt64(uint64_t v,uint32_t color){TerminalIntWrite32(v,color);}
+void TerminalWriteInt64(int64_t v,uint32_t color){
+    uint64_t magnitude;
+    if(v<0){TerminalPutChar32('-',color);magnitude=(uint64_t)(-(v+1))+1u;}
+    else magnitude=(uint64_t)v;
+    TerminalIntWrite32(magnitude,color);
+}
+void TerminalWriteHex64(uint64_t v,uint32_t color){
+    static const char h[]="0123456789ABCDEF";int i;TerminalBeginBatch32();
+    TerminalWrite32("0x",color);
+    for(i=60;i>=0;i-=4)TerminalPutChar32(h[(v>>(uint32_t)i)&15u],color);
+    TerminalEndBatch32();
+}
+void TerminalWritePointer(const void *ptr,uint32_t color){TerminalWriteHex64((uint64_t)(uintptr_t)ptr,color);}
 void TerminalIntWrite32(uint64_t v,uint32_t color){
     char b[21];uint32_t n=0;if(!v){TerminalPutChar32('0',color);return;}
     while(v&&n<20){b[n++]=(char)('0'+v%10u);v/=10u;}
