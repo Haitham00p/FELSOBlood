@@ -15,13 +15,15 @@ void kernel_main(const fb_boot_info_t *boot) {
         for (;;) __asm__ volatile ("cli; hlt");
     }
 
-    FbCleanScreen32(C_BG);
+    TerminalInit32();
+    TerminalClear32(C_BG);
+
     FbFillRect32(0, 0, FbGetWidth32(), 42, C_PANEL);
     FbFillRect32(0, 40, FbGetWidth32(), 2, C_CYAN);
     FbPrintString32("FELSOBLOOD  /  KERNEL CONSOLE", 24, 13, C_CYAN);
     FbPrintString32("BIOS MBR  >  STAGE 2  >  VBE LFB  >  x86-64", 24, 58, C_MUTED);
+    FbPresent32();
 
-    TerminalInit32();
     TerminalSetCursor32(24, 112);
     TerminalWrite32("FELSOBlood framebuffer terminal initialized.\n", C_GREEN);
     TerminalWrite32("NullOS terminal core adapted to a BIOS/VBE boot path.\n", C_WHITE);
