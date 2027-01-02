@@ -119,7 +119,6 @@ $(ISO): $(KERNEL_ELF) limine.conf $(LIMINE_DIR)/.built
 		-b boot/limine/limine-bios-cd.bin \
 		-no-emul-boot -boot-load-size 4 -boot-info-table \
 		$(ISO_ROOT) -o $@
-	$(LIMINE_PREFIX)/bin/limine bios-install $@
 	test -s $@
 
 run: $(ISO)
