@@ -6,18 +6,27 @@
 static volatile uint8_t *fb_front;
 static uint32_t fb_back[FB_MAX_WIDTH*FB_MAX_HEIGHT];
 static uint32_t width,height,pitch;
-static uint8_t rsize,rpos,gsize,gpos,bsize,bpos;
 static int ready,dirty;
 static uint32_t dx0,dy0,dx1,dy1;
-static uint32_t channel(uint32_t v,uint8_t bits,uint8_t pos){
-    uint32_t max;
-    if(bits==0||bits>8||pos>=32)return 0;
-    max=(1u<<bits)-1u;
-    return ((v*max+127u)/255u)<<pos;
+static uint8_t pack(uint32_t c) {
+    return (uint8_t)((((c >> 16) & 0xE0u)) |
+                     (((c >> 11) & 0x1Cu)) |
+                     (((c >> 6) & 0x03u)));
 }
-static uint32_t pack(uint32_t c){
-    return channel((c>>16)&255u,rsize,rpos)|
-           channel((c>>8)&255u,gsize,gpos)|channel(c&255u,bsize,bpos);
+static void outb(uint16_t port, uint8_t value) {
+    __asm__ volatile ("outb %0, %1" : : "a"(value), "Nd"(port));
+}
+static void FbInitVgaPalette(void) {
+    uint16_t i;
+    outb(0x3C8, 0);
+    for (i = 0; i < 256; ++i) {
+        uint8_t r = (uint8_t)(((i >> 5) & 7u) * 9u);
+        uint8_t g = (uint8_t)(((i >> 2) & 7u) * 9u);
+        uint8_t b = (uint8_t)((i & 3u) * 21u);
+        outb(0x3C9, r);
+        outb(0x3C9, g);
+        outb(0x3C9, b);
+    }
 }
 int FbInit32(const fb_boot_info_t *boot){
     if(!boot||boot->magic!=FB_BOOT_MAGIC||!boot->address||
@@ -26,10 +35,7 @@ int FbInit32(const fb_boot_info_t *boot){
        boot->pitch<(uint32_t)boot->width*4u)return 0;
     fb_front=(volatile uint8_t *)(uintptr_t)boot->address;
     width=boot->width;height=boot->height;pitch=boot->pitch;
-    rsize=boot->red_mask_size;rpos=boot->red_position;
-    gsize=boot->green_mask_size;gpos=boot->green_position;
-    bsize=boot->blue_mask_size;bpos=boot->blue_position;
-    if(!rsize||!gsize||!bsize){rsize=8;rpos=16;gsize=8;gpos=8;bsize=8;bpos=0;}
+    FbInitVgaPalette();
     ready=1;
     FbCleanScreen32(0);
     FbPresent32();
@@ -122,7 +128,7 @@ void FbPrintString32(const char *s,uint32_t x,uint32_t y,uint32_t color){
 void FbPresent32(void){
     uint32_t y,x;if(!ready||!dirty)return;
     for(y=dy0;y<=dy1;y++){
-        volatile uint32_t *dst=(volatile uint32_t *)(void *)(fb_front+(size_t)y*pitch);
+        volatile uint8_t *dst=fb_front+(size_t)y*pitch;
         const uint32_t *src=fb_back+(size_t)y*width;
         for(x=dx0;x<=dx1;x++)dst[x]=pack(src[x]);
     }
