@@ -6,7 +6,7 @@ cd "$ROOT_DIR"
 
 ISO=build/felsoblood.iso
 QEMU=qemu-system-x86_64
-QEMU_DISPLAY="${QEMU_DISPLAY:-sdl}"
+QEMU_DISPLAY="${QEMU_DISPLAY:-gtk}"
 QEMU_MEMORY=128M
 
 die() {
@@ -31,8 +31,9 @@ printf '\n[FELSOBlood] Running structural checks...\n'
 make ISO="$ISO" check
 
 printf '\n[FELSOBlood] Starting QEMU (legacy BIOS)\n'
-printf '  ISO:    %s\n' "$ISO"
-printf '  Memory: %s\n\n' "$QEMU_MEMORY"
+printf '  ISO:     %s\n' "$ISO"
+printf '  Memory:  %s\n' "$QEMU_MEMORY"
+printf '  Display: %s\n\n' "$QEMU_DISPLAY"
 
 exec "$QEMU" \
     -machine pc \
