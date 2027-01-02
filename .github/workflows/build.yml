@@ -1,16 +1,26 @@
-name: FELSOBlood build
+name: FELSOBlood Limine build
 on:
   push:
     branches: [ main ]
+  pull_request:
   workflow_dispatch:
+
 jobs:
   build:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
-      - name: Install NASM
-        run: sudo apt-get update && sudo apt-get install -y nasm
-      - name: Build BIOS image
-        run: make
-      - name: Inspect image and ELF
+      - name: Install build dependencies
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y build-essential nasm binutils xorriso git file
+      - name: Build Limine BIOS ISO
+        run: make clean all
+      - name: Run structural checks
         run: make check
+      - name: Upload bootable ISO
+        uses: actions/upload-artifact@v4
+        with:
+          name: felsoblood-limine-bios-iso
+          path: build/felsoblood.iso
+          if-no-files-found: error
