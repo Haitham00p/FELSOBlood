@@ -111,7 +111,7 @@ void kernel_main(void) {
     fb_boot_info_t boot_info;
 
     if (!LIMINE_BASE_REVISION_SUPPORTED(limine_base_revision)) {
-        debugcon_write("BOOT_ERROR: LIMINE_BASE_REVISION\\n");
+        debugcon_write("BOOT_ERROR: LIMINE_BASE_REVISION\n");
         halt_forever();
     }
     debugcon_write("LIMINE_HANDOFF_OK\n");
