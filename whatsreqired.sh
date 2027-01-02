@@ -38,7 +38,8 @@ detect_distribution() {
     # shellcheck disable=SC1091
     source /etc/os-release
     DISTRO_ID="${ID,,}"
-    DISTRO_LIKE="${ID_LIKE,,}"
+    DISTRO_LIKE="${ID_LIKE:-}"
+    DISTRO_LIKE="${DISTRO_LIKE,,}"
 
     info "Detected distribution: ${PRETTY_NAME:-$DISTRO_ID}"
 }
