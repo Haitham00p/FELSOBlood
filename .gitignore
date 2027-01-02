@@ -3,3 +3,8 @@ build/
 *.elf
 *.bin
 *.img
+
+# Generated kernel and Limine build artifacts
+/build/
+*.iso
+*.img
