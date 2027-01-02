@@ -4,8 +4,13 @@ NASM ?= nasm
 QEMU ?= qemu-system-x86_64
 GIT ?= git
 XORRISO ?= xorriso
-CLANG ?= clang
-LLD ?= ld.lld
+# Limine's configure supports the host toolchain too. This avoids requiring
+# clang/LLD on ordinary Debian/Ubuntu systems; override these if desired.
+CC_FOR_TARGET ?= $(CC)
+LD_FOR_TARGET ?= $(LD)
+OBJCOPY_FOR_TARGET ?= objcopy
+OBJDUMP_FOR_TARGET ?= objdump
+READELF_FOR_TARGET ?= readelf
 
 BUILD := build
 LIMINE_BRANCH ?= v12.x
@@ -46,8 +51,11 @@ $(LIMINE_DIR)/.built: | $(BUILD)
 	command -v autoconf >/dev/null; \
 	command -v automake >/dev/null; \
 	command -v patch >/dev/null; \
-	command -v $(CLANG) >/dev/null || { echo "ERROR: $(CLANG) is required to build Limine. Install clang." >&2; exit 1; }; \
-	command -v $(LLD) >/dev/null || { echo "ERROR: $(LLD) is required to build Limine. Install lld." >&2; exit 1; }; \
+	command -v "$(CC_FOR_TARGET)" >/dev/null || { echo "ERROR: target C compiler '$(CC_FOR_TARGET)' not found." >&2; exit 1; }; \
+	command -v "$(LD_FOR_TARGET)" >/dev/null || { echo "ERROR: target linker '$(LD_FOR_TARGET)' not found." >&2; exit 1; }; \
+	command -v "$(OBJCOPY_FOR_TARGET)" >/dev/null || { echo "ERROR: $(OBJCOPY_FOR_TARGET) not found." >&2; exit 1; }; \
+	command -v "$(OBJDUMP_FOR_TARGET)" >/dev/null || { echo "ERROR: $(OBJDUMP_FOR_TARGET) not found." >&2; exit 1; }; \
+	command -v "$(READELF_FOR_TARGET)" >/dev/null || { echo "ERROR: $(READELF_FOR_TARGET) not found." >&2; exit 1; }; \
 	if [ ! -d "$(LIMINE_DIR)/.git" ]; then \
 	  if [ -e "$(LIMINE_DIR)" ]; then rm -rf "$(LIMINE_DIR)"; fi; \
 	  $(GIT) clone --filter=blob:none --no-checkout https://github.com/limine-bootloader/limine.git "$(LIMINE_DIR)"; \
@@ -58,8 +66,14 @@ $(LIMINE_DIR)/.built: | $(BUILD)
 	$(GIT) -C "$(LIMINE_DIR)" checkout --detach "$(LIMINE_COMMIT)"; \
 	test "$$($(GIT) -C "$(LIMINE_DIR)" rev-parse HEAD)" = "$(LIMINE_COMMIT)"; \
 	if [ ! -x "$(LIMINE_DIR)/configure" ]; then (cd "$(LIMINE_DIR)" && ./bootstrap); fi; \
-	cd "$(LIMINE_DIR)" && CC_FOR_TARGET="$$(command -v $(CLANG))" LD_FOR_TARGET="$$(command -v $(LLD))" ./configure --prefix="$(abspath $(LIMINE_PREFIX))" --enable-bios --enable-bios-cd; \
-	CC_FOR_TARGET="$$(command -v $(CLANG))" LD_FOR_TARGET="$$(command -v $(LLD))" $(MAKE) -C "$(LIMINE_DIR)"; \
+	cd "$(LIMINE_DIR)" && \
+	  CC_FOR_TARGET="$(CC_FOR_TARGET)" LD_FOR_TARGET="$(LD_FOR_TARGET)" \
+	  OBJCOPY_FOR_TARGET="$(OBJCOPY_FOR_TARGET)" OBJDUMP_FOR_TARGET="$(OBJDUMP_FOR_TARGET)" \
+	  READELF_FOR_TARGET="$(READELF_FOR_TARGET)" \
+	  ./configure --prefix="$(abspath $(LIMINE_PREFIX))" --enable-bios --enable-bios-cd; \
+	CC_FOR_TARGET="$(CC_FOR_TARGET)" LD_FOR_TARGET="$(LD_FOR_TARGET)" \
+	OBJCOPY_FOR_TARGET="$(OBJCOPY_FOR_TARGET)" OBJDUMP_FOR_TARGET="$(OBJDUMP_FOR_TARGET)" \
+	READELF_FOR_TARGET="$(READELF_FOR_TARGET)" $(MAKE) -C "$(LIMINE_DIR)"; \
 	$(MAKE) -C "$(LIMINE_DIR)" install; \
 	test -x "$(LIMINE_PREFIX)/bin/limine"; \
 	test -s "$(LIMINE_SHARE)/limine-bios.sys"; \
@@ -86,12 +100,13 @@ $(BUILD)/kernel/%.o: kernel/%.c | $(BUILD)
 
 $(KERNEL_ELF): $(KERNEL_OBJECTS) kernel/linker.ld
 	$(LD) $(LDFLAGS) -o $@ $(KERNEL_OBJECTS)
-	readelf -h $@ | grep -q 'ELF64'
-	readelf -h $@ | grep -q 'Advanced Micro Devices X86-64'
-	readelf -S $@ | grep -q '.limine_requests_start'
-	readelf -S $@ | grep -q '.limine_requests_end'
-	readelf -l $@ | grep -q 'LOAD'
-	nm $@ | grep -q ' _start$$'
+	@set -eu; \
+	readelf -h $@ | grep -Fq 'ELF64' || { echo "ERROR: kernel is not ELF64" >&2; readelf -h $@; exit 1; }; \
+	readelf -h $@ | grep -Fq 'Advanced Micro Devices X86-64' || { echo "ERROR: kernel machine is not x86-64" >&2; readelf -h $@; exit 1; }; \
+	readelf -W -S $@ | grep -Fq '.limine_requests_start' || { echo "ERROR: missing .limine_requests_start section" >&2; readelf -W -S $@; exit 1; }; \
+	readelf -W -S $@ | grep -Fq '.limine_requests_end' || { echo "ERROR: missing .limine_requests_end section" >&2; readelf -W -S $@; exit 1; }; \
+	readelf -W -l $@ | grep -Fq 'LOAD' || { echo "ERROR: kernel has no PT_LOAD segment" >&2; readelf -W -l $@; exit 1; }; \
+	nm $@ | grep -Eq ' _start$' || { echo "ERROR: missing _start symbol" >&2; nm $@; exit 1; }
 
 $(ISO): $(KERNEL_ELF) limine.conf $(LIMINE_DIR)/.built
 	rm -rf $(ISO_ROOT)
