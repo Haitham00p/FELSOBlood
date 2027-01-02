@@ -13,6 +13,7 @@ int FbInit32(const fb_boot_info_t *boot){
        !boot->width||!boot->height||boot->bpp!=32||
        boot->width>FB_MAX_WIDTH||boot->height>FB_MAX_HEIGHT||
        boot->pitch<(uint32_t)boot->width*4u)return 0;
+    if ((boot->pitch & 3u) != 0u || boot->pitch / 4u < boot->width) return 0;
     fb_front=(volatile uint8_t *)(uintptr_t)boot->address;
     width=boot->width;height=boot->height;pitch=boot->pitch;
     ready=1;
@@ -23,7 +24,7 @@ int FbInit32(const fb_boot_info_t *boot){
 uint32_t FbGetWidth32(void){return width;}
 uint32_t FbGetHeight32(void){return height;}
 uint32_t FbGetPitchBytes32(void){return pitch;}
-uint32_t FbGetPitchPixels32(void){return width;}
+uint32_t FbGetPitchPixels32(void){return pitch/4u;}
 uint32_t *FbGetAddress32(void){return fb_back;}
 void FbMarkDirty(uint32_t x0,uint32_t y0,uint32_t x1,uint32_t y1){
     if(!ready||x0>=width||y0>=height||x1<x0||y1<y0)return;
