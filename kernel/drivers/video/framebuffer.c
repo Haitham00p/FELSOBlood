@@ -42,7 +42,12 @@ uint32_t FbGetPitchPixels32(void){return width;}
 uint32_t *FbGetAddress32(void){return fb_back;}
 void FbMarkDirty(uint32_t x0,uint32_t y0,uint32_t x1,uint32_t y1){
     if(!ready||x0>=width||y0>=height||x1<x0||y1<y0)return;
-    if(x1>=width)x1=width-1u;if(y1>=height)y1=height-1u;
+    if (x1 >= width) {
+        x1 = width - 1u;
+    }
+    if (y1 >= height) {
+        y1 = height - 1u;
+    }
     if(!dirty){dx0=x0;dy0=y0;dx1=x1;dy1=y1;dirty=1;}
     else{if(x0<dx0)dx0=x0;if(y0<dy0)dy0=y0;if(x1>dx1)dx1=x1;if(y1>dy1)dy1=y1;}
 }
@@ -71,8 +76,18 @@ void FbDrawRect32(uint32_t x,uint32_t y,uint32_t w,uint32_t h,uint32_t c){
 }
 void FbCopyRect32(uint32_t sx,uint32_t sy,uint32_t dx,uint32_t dy,uint32_t w,uint32_t h){
     uint32_t row,col;if(!ready||!w||!h||sx>=width||dx>=width||sy>=height||dy>=height)return;
-    if(w>width-sx)w=width-sx;if(w>width-dx)w=width-dx;
-    if(h>height-sy)h=height-sy;if(h>height-dy)h=height-dy;
+    if (w > width - sx) {
+        w = width - sx;
+    }
+    if (w > width - dx) {
+        w = width - dx;
+    }
+    if (h > height - sy) {
+        h = height - sy;
+    }
+    if (h > height - dy) {
+        h = height - dy;
+    }
     if(dy>sy){for(row=h;row>0;row--)for(col=0;col<w;col++)fb_back[(size_t)(dy+row-1u)*width+dx+col]=fb_back[(size_t)(sy+row-1u)*width+sx+col];}
     else{for(row=0;row<h;row++){if(dx>sx){for(col=w;col>0;col--)fb_back[(size_t)(dy+row)*width+dx+col-1u]=fb_back[(size_t)(sy+row)*width+sx+col-1u];}
         else for(col=0;col<w;col++)fb_back[(size_t)(dy+row)*width+dx+col]=fb_back[(size_t)(sy+row)*width+sx+col];}}
