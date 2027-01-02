@@ -31,7 +31,7 @@ KERNEL_OBJECTS := \
 	$(BUILD)/kernel/drivers/video/font.o \
 	$(BUILD)/kernel/drivers/terminal/terminal.o
 
-.PHONY: all run check smoke clean limine
+.PHONY: all run check smoke clean distclean limine
 all: $(ISO)
 
 $(BUILD):
@@ -137,4 +137,8 @@ check: $(ISO)
 	test -s $(ISO_ROOT)/boot/limine/limine-bios.sys
 
 clean:
+	rm -rf $(BUILD)/kernel $(ISO_ROOT) $(ISO) $(BUILD)/boot.log $(BUILD)/verify
+
+# Remove the cached Limine checkout and installation as well.
+distclean:
 	rm -rf $(BUILD)
