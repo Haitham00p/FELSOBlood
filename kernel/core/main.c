@@ -23,6 +23,13 @@ extern volatile struct limine_bootloader_info_request limine_bootloader_info_req
 extern volatile struct limine_firmware_type_request limine_firmware_type_request;
 extern volatile struct limine_hhdm_request limine_hhdm_request;
 
+static void debugcon_write(const char *text) {
+    while (*text) {
+        uint8_t ch = (uint8_t)*text++;
+        __asm__ volatile ("outb %0, $0xE9" : : "a"(ch));
+    }
+}
+
 static __attribute__((noreturn)) void halt_forever(void) {
     __asm__ volatile ("cli" ::: "memory");
     for (;;) __asm__ volatile ("hlt" ::: "memory");
@@ -105,6 +112,7 @@ void kernel_main(void) {
 
     if (!LIMINE_BASE_REVISION_SUPPORTED(limine_base_revision))
         halt_forever();
+    debugcon_write("LIMINE_HANDOFF_OK\\n");
 
     fb_response = limine_framebuffer_request.response;
     if (fb_response == NULL || fb_response->framebuffer_count == 0 ||
@@ -114,6 +122,7 @@ void kernel_main(void) {
     fb = fb_response->framebuffers[0];
     if (!make_fb_boot_info(fb, &boot_info) || !FbInit32(&boot_info))
         halt_forever();
+    debugcon_write("FRAMEBUFFER_OK\\n");
 
     TerminalInit32();
     TerminalClear32(C_BG);
