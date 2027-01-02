@@ -66,11 +66,11 @@ $(LIMINE_DIR)/.built: Makefile | $(BUILD)
 	$(GIT) -C "$(LIMINE_DIR)" checkout --detach "$(LIMINE_COMMIT)"; \
 	test "$$($(GIT) -C "$(LIMINE_DIR)" rev-parse HEAD)" = "$(LIMINE_COMMIT)"; \
 	if [ ! -x "$(LIMINE_DIR)/configure" ]; then (cd "$(LIMINE_DIR)" && ./bootstrap); fi; \
-	cd "$(LIMINE_DIR)" && \
+	(cd "$(LIMINE_DIR)" && \
 	  CC_FOR_TARGET="$(CC_FOR_TARGET)" LD_FOR_TARGET="$(LD_FOR_TARGET)" \
 	  OBJCOPY_FOR_TARGET="$(OBJCOPY_FOR_TARGET)" OBJDUMP_FOR_TARGET="$(OBJDUMP_FOR_TARGET)" \
 	  READELF_FOR_TARGET="$(READELF_FOR_TARGET)" \
-	  ./configure --prefix="$(abspath $(LIMINE_PREFIX))" --enable-bios --enable-bios-cd; \
+	  ./configure --prefix="$(abspath $(LIMINE_PREFIX))" --enable-bios --enable-bios-cd); \
 	CC_FOR_TARGET="$(CC_FOR_TARGET)" LD_FOR_TARGET="$(LD_FOR_TARGET)" \
 	OBJCOPY_FOR_TARGET="$(OBJCOPY_FOR_TARGET)" OBJDUMP_FOR_TARGET="$(OBJDUMP_FOR_TARGET)" \
 	READELF_FOR_TARGET="$(READELF_FOR_TARGET)" $(MAKE) -C "$(LIMINE_DIR)"; \
