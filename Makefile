@@ -8,6 +8,8 @@ XORRISO ?= xorriso
 BUILD := build
 LIMINE_BRANCH ?= v12.x
 LIMINE_DIR := $(BUILD)/limine
+LIMINE_PREFIX := $(BUILD)/limine-install
+LIMINE_SHARE := $(LIMINE_PREFIX)/share/limine
 ISO_ROOT := $(BUILD)/iso-root
 KERNEL_ELF := $(BUILD)/kernel.elf
 ISO := $(BUILD)/felsoblood.iso
@@ -36,11 +38,17 @@ $(LIMINE_DIR)/.built: | $(BUILD)
 	command -v $(GIT) >/dev/null
 	command -v make >/dev/null
 	command -v nasm >/dev/null
+	command -v autoconf >/dev/null
+	command -v automake >/dev/null
+	command -v patch >/dev/null
 	$(GIT) clone --depth=1 --branch $(LIMINE_BRANCH) https://github.com/limine-bootloader/limine.git $(LIMINE_DIR)
+	cd $(LIMINE_DIR) && ./bootstrap
+	cd $(LIMINE_DIR) && ./configure --prefix="$(abspath $(LIMINE_PREFIX))" --enable-bios --enable-bios-cd
 	$(MAKE) -C $(LIMINE_DIR)
-	test -x $(LIMINE_DIR)/limine
-	test -s $(LIMINE_DIR)/limine-bios.sys
-	test -s $(LIMINE_DIR)/limine-bios-cd.bin
+	$(MAKE) -C $(LIMINE_DIR) install
+	test -x $(LIMINE_PREFIX)/bin/limine
+	test -s $(LIMINE_SHARE)/limine-bios.sys
+	test -s $(LIMINE_SHARE)/limine-bios-cd.bin
 	touch $@
 
 limine: $(LIMINE_DIR)/.built
@@ -70,13 +78,13 @@ $(ISO): $(KERNEL_ELF) limine.conf $(LIMINE_DIR)/.built
 	mkdir -p $(ISO_ROOT)/boot/limine
 	cp $(KERNEL_ELF) $(ISO_ROOT)/boot/kernel.elf
 	cp limine.conf $(ISO_ROOT)/boot/limine/limine.conf
-	cp $(LIMINE_DIR)/limine-bios.sys $(ISO_ROOT)/boot/limine/limine-bios.sys
-	cp $(LIMINE_DIR)/limine-bios-cd.bin $(ISO_ROOT)/boot/limine/limine-bios-cd.bin
+	cp $(LIMINE_SHARE)/limine-bios.sys $(ISO_ROOT)/boot/limine/limine-bios.sys
+	cp $(LIMINE_SHARE)/limine-bios-cd.bin $(ISO_ROOT)/boot/limine/limine-bios-cd.bin
 	$(XORRISO) -as mkisofs -R -r -J \
 		-b boot/limine/limine-bios-cd.bin \
 		-no-emul-boot -boot-load-size 4 -boot-info-table \
 		$(ISO_ROOT) -o $@
-	$(LIMINE_DIR)/limine bios-install $@
+	$(LIMINE_PREFIX)/bin/limine bios-install $@
 	test -s $@
 
 run: $(ISO)
@@ -95,7 +103,7 @@ check: $(ISO)
 	test -s $(ISO_ROOT)/boot/kernel.elf
 	test -s $(ISO_ROOT)/boot/limine/limine.conf
 	test -s $(ISO_ROOT)/boot/limine/limine-bios.sys
-	$(LIMINE_DIR)/limine bios-install --help >/dev/null 2>&1 || true
+	$(LIMINE_PREFIX)/bin/limine bios-install --help >/dev/null 2>&1 || true
 
 clean:
 	rm -rf $(BUILD)
