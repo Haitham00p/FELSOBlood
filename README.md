@@ -4,15 +4,15 @@ FELSOBlood is a freestanding x86-64 operating-system bring-up project. The curre
 
 ## Boot and graphics path
 
-`BIOS → MBR (LBA 0) → Stage 2 (LBA 1–8) → legacy VGA mode 13h framebuffer → x86-64 long mode → kernel`
+`BIOS → MBR (LBA 0) → Stage 2 (LBA 1–8) → Bochs/QEMU BGA linear framebuffer → x86-64 long mode → kernel`
 
-Stage 2 uses BIOS EDD reads to load the kernel, selects VGA Mode 13h (320×200, 256 indexed colors), records the VGA aperture at `0xA0000` plus dimensions and pitch at physical address `0x6000`, then enables paging and long mode. The bootstrap page tables identity-map the first 4 GiB with 2 MiB pages so a typical 32-bit VGA framebuffer physical address is accessible.
+Stage 2 uses BIOS EDD reads to load the kernel, selects BGA linear framebuffer (1024×768, 32-bit RGB), records the BGA PCI BAR0 framebuffer physical address plus dimensions, pitch, and RGB channel layout at physical address `0x6000`, then enables paging and long mode. The bootstrap page tables identity-map the first 4 GiB with 2 MiB pages so a typical 32-bit linear framebuffer physical address is accessible.
 
 The kernel entry clears `.bss`, passes the framebuffer handoff structure to `kernel_main`, and initializes the graphics and terminal layers.
 
 ## Terminal and framebuffer
 
-The framebuffer layer provides pixel, rectangle, line, glyph, scaled-glyph, and string drawing. It writes indexed 8-bit pixels to the VGA aperture and programs the VGA DAC with a simple 3:3:2 RGB palette.
+The framebuffer layer provides pixel, rectangle, line, glyph, scaled-glyph, and string drawing. It writes indexed 8-bit pixels to the VGA aperture and uses the RGB pixel layout supplied by Stage 2.
 
 The NullOS-inspired terminal API is in `kernel/drivers/terminal/terminal.h` and `kernel/drivers/terminal/terminal.c`. It includes character/string output, batching, integer and hexadecimal output, clear, cursor positioning, backspace, newline, scrolling, input-line redraw, split panes, and cursor refresh. The 8x16 bitmap font is in `kernel/drivers/video/font.c`.
 
@@ -23,7 +23,7 @@ The framebuffer uses a statically reserved 1920×1080 back buffer and dirty-rect
 - `boot/bios/`: BIOS MBR and second-stage loader.
 - `kernel/arch/x86_64/`: CPU entry and architecture-specific assembly.
 - `kernel/core/`: kernel initialization and top-level orchestration.
-- `kernel/drivers/video/`: VGA framebuffer renderer and bitmap font.
+- `kernel/drivers/video/`: linear framebuffer renderer and bitmap font.
 - `kernel/drivers/terminal/`: terminal state, text rendering, and console operations.
 - `kernel/include/`: public interfaces grouped by subsystem (`boot/`, `video/`, and `terminal/`).
 - `kernel/linker.ld`: kernel ELF memory layout.
@@ -51,7 +51,7 @@ The kernel must fit in 65,024 bytes because the current Stage 2 reads 127 sector
 
 ## Important limitations
 
-- Graphics use legacy VGA Mode 13h (320×200×8). No VBE calls or mode enumeration are used.
+- Graphics use legacy BGA linear framebuffer (320×200×8). No VBE calls or mode enumeration are used.
 - The bootstrap maps physical addresses only in the first 4 GiB. This is sufficient for the current 32-bit VGA physical framebuffer handoff, but is not a general physical-memory manager.
 - The terminal is currently output-only. Keyboard input and a shell are not wired into this kernel yet.
 - Blood compiler/runtime integration is still separate work; the current kernel is C bring-up code.
