@@ -1,4 +1,5 @@
-name: FELSOBlood Limine build
+name: FELSOBlood build
+
 on:
   push:
     branches: [ main ]
@@ -6,14 +7,15 @@ on:
   workflow_dispatch:
 
 jobs:
-  build:
+  build-debian:
+    name: Build on Debian/Ubuntu
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
       - name: Install build dependencies
         run: |
           sudo apt-get update
-          sudo apt-get install -y build-essential nasm binutils xorriso git autoconf automake patch file qemu-system-x86
+          sudo apt-get install -y build-essential nasm binutils xorriso git autoconf automake m4 patch file qemu-system-x86
       - name: Build Limine BIOS ISO
         run: make clean all
       - name: Run structural checks
@@ -23,6 +25,33 @@ jobs:
       - name: Upload bootable ISO
         uses: actions/upload-artifact@v4
         with:
-          name: felsoblood-limine-bios-iso
+          name: felsoblood-limine-bios-iso-debian
+          path: build/felsoblood.iso
+          if-no-files-found: error
+
+  build-arch:
+    name: Build on Arch Linux
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Build and test inside Arch Linux
+        run: |
+          docker run --rm \
+            -v "$GITHUB_WORKSPACE:/src" \
+            -w /src \
+            archlinux:base-devel \
+            bash -euc '
+              pacman -Syu --noconfirm
+              pacman -S --needed --noconfirm \
+                base-devel gcc binutils make nasm git ca-certificates \
+                xorriso autoconf automake m4 patch file qemu-system-x86 coreutils
+              make clean all
+              make check
+              make smoke
+            '
+      - name: Upload Arch-built ISO
+        uses: actions/upload-artifact@v4
+        with:
+          name: felsoblood-limine-bios-iso-arch
           path: build/felsoblood.iso
           if-no-files-found: error
