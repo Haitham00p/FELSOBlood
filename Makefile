@@ -2,6 +2,7 @@ CC ?= gcc
 LD ?= ld
 NASM ?= nasm
 QEMU ?= qemu-system-x86_64
+QEMU_DISPLAY ?= sdl
 GIT ?= git
 XORRISO ?= xorriso
 # Limine's configure supports the host toolchain too. This avoids requiring
@@ -122,7 +123,7 @@ $(ISO): $(KERNEL_ELF) limine.conf $(LIMINE_DIR)/.built
 	test -s $@
 
 run: $(ISO)
-	$(QEMU) -machine pc -m 128M -cdrom $(ISO) -boot d -vga std -no-reboot -no-shutdown
+	$(QEMU) -machine pc -m 128M -cdrom $(ISO) -boot d -vga std -display $(QEMU_DISPLAY) -no-reboot -no-shutdown
 
 smoke: $(ISO)
 	rm -f $(BUILD)/boot.log
