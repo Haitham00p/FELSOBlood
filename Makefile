@@ -1,16 +1,16 @@
-NASM ?= nasm
 CC ?= gcc
 LD ?= ld
-OBJCOPY ?= objcopy
+NASM ?= nasm
+QEMU ?= qemu-system-x86_64
+GIT ?= git
+XORRISO ?= xorriso
 
 BUILD := build
-BOOT_DIR := boot/bios
-KERNEL_DIR := kernel
-MBR := $(BUILD)/mbr.bin
-STAGE2 := $(BUILD)/stage2.bin
+LIMINE_BRANCH ?= v12.x
+LIMINE_DIR := $(BUILD)/limine
+ISO_ROOT := $(BUILD)/iso-root
 KERNEL_ELF := $(BUILD)/kernel.elf
-KERNEL_BIN := $(BUILD)/kernel.bin
-IMAGE := $(BUILD)/felsoblood.img
+ISO := $(BUILD)/felsoblood.iso
 
 CFLAGS := -std=c11 -O2 -Wall -Wextra -Werror -ffreestanding -fno-pie -fno-stack-protector -fno-builtin -m64 -mno-red-zone -mgeneral-regs-only -Ikernel/include -Ikernel/drivers/video
 LDFLAGS := -m elf_x86_64 -nostdlib -z max-page-size=0x1000 -T kernel/linker.ld
@@ -19,64 +19,83 @@ KERNEL_OBJECTS := \
 	$(BUILD)/kernel/arch/x86_64/entry.o \
 	$(BUILD)/kernel/arch/x86_64/interrupts.o \
 	$(BUILD)/kernel/arch/x86_64/interrupts_c.o \
+	$(BUILD)/kernel/arch/x86_64/limine_requests.o \
 	$(BUILD)/kernel/arch/x86_64/pit.o \
 	$(BUILD)/kernel/core/main.o \
 	$(BUILD)/kernel/drivers/video/framebuffer.o \
 	$(BUILD)/kernel/drivers/video/font.o \
 	$(BUILD)/kernel/drivers/terminal/terminal.o
 
-.PHONY: all run check clean
-all: $(IMAGE)
+.PHONY: all run check clean limine
+all: $(ISO)
 
 $(BUILD):
-	mkdir -p $(BUILD)
+	mkdir -p $@
 
-$(MBR): $(BOOT_DIR)/mbr.asm | $(BUILD)
-	$(NASM) -f bin $< -o $@
-	test "$$(wc -c < $@)" -eq 512
+$(LIMINE_DIR)/.built: | $(BUILD)
+	command -v $(GIT) >/dev/null
+	command -v make >/dev/null
+	command -v nasm >/dev/null
+	$(GIT) clone --depth=1 --branch $(LIMINE_BRANCH) https://github.com/limine-bootloader/limine.git $(LIMINE_DIR)
+	$(MAKE) -C $(LIMINE_DIR)
+	test -x $(LIMINE_DIR)/limine
+	test -s $(LIMINE_DIR)/limine-bios.sys
+	test -s $(LIMINE_DIR)/limine-bios-cd.bin
+	touch $@
 
-$(STAGE2): $(BOOT_DIR)/stage2.asm | $(BUILD)
-	$(NASM) -f bin $< -o $@
-	test "$$(wc -c < $@)" -le 4096
-	truncate -s 4096 $@
+limine: $(LIMINE_DIR)/.built
 
-$(BUILD)/kernel/arch/x86_64/entry.o: $(KERNEL_DIR)/arch/x86_64/entry.asm
+$(BUILD)/kernel/arch/x86_64/entry.o: kernel/arch/x86_64/entry.asm | $(BUILD)
 	mkdir -p $(@D)
 	$(NASM) -f elf64 $< -o $@
 
-$(BUILD)/kernel/arch/x86_64/interrupts.o: $(KERNEL_DIR)/arch/x86_64/interrupts.asm
+$(BUILD)/kernel/arch/x86_64/interrupts.o: kernel/arch/x86_64/interrupts.asm | $(BUILD)
 	mkdir -p $(@D)
 	$(NASM) -f elf64 $< -o $@
 
-$(BUILD)/kernel/arch/x86_64/interrupts_c.o: $(KERNEL_DIR)/arch/x86_64/interrupts.c
-	mkdir -p $(@D)
-	$(CC) $(CFLAGS) -c $< -o $@
-
-$(BUILD)/kernel/%.o: $(KERNEL_DIR)/%.c
+$(BUILD)/kernel/%.o: kernel/%.c | $(BUILD)
 	mkdir -p $(@D)
 	$(CC) $(CFLAGS) -c $< -o $@
 
 $(KERNEL_ELF): $(KERNEL_OBJECTS) kernel/linker.ld
 	$(LD) $(LDFLAGS) -o $@ $(KERNEL_OBJECTS)
+	readelf -h $@ | grep -q 'ELF64'
+	readelf -h $@ | grep -q 'Advanced Micro Devices X86-64'
+	readelf -S $@ | grep -q '.limine_requests_start'
+	readelf -S $@ | grep -q '.limine_requests_end'
+	nm $@ | grep -q ' _start$$'
 
-$(KERNEL_BIN): $(KERNEL_ELF)
-	$(OBJCOPY) -O binary $< $@
-	test "$$(wc -c < $@)" -le 65024
+$(ISO): $(KERNEL_ELF) limine.conf $(LIMINE_DIR)/.built
+	rm -rf $(ISO_ROOT)
+	mkdir -p $(ISO_ROOT)/boot/limine
+	cp $(KERNEL_ELF) $(ISO_ROOT)/boot/kernel.elf
+	cp limine.conf $(ISO_ROOT)/boot/limine/limine.conf
+	cp $(LIMINE_DIR)/limine-bios.sys $(ISO_ROOT)/boot/limine/limine-bios.sys
+	cp $(LIMINE_DIR)/limine-bios-cd.bin $(ISO_ROOT)/boot/limine/limine-bios-cd.bin
+	$(XORRISO) -as mkisofs -R -r -J \
+		-b boot/limine/limine-bios-cd.bin \
+		-no-emul-boot -boot-load-size 4 -boot-info-table \
+		$(ISO_ROOT) -o $@
+	$(LIMINE_DIR)/limine bios-install $@
+	test -s $@
 
-$(IMAGE): $(MBR) $(STAGE2) $(KERNEL_BIN)
-	dd if=/dev/zero of=$@ bs=512 count=136 status=none
-	dd if=$(MBR) of=$@ conv=notrunc status=none
-	dd if=$(STAGE2) of=$@ bs=512 seek=1 conv=notrunc status=none
-	dd if=$(KERNEL_BIN) of=$@ bs=512 seek=9 conv=notrunc status=none
+run: $(ISO)
+	$(QEMU) -machine pc -m 128M -cdrom $(ISO) -boot d -vga std -no-reboot -no-shutdown
 
-run: $(IMAGE)
-	qemu-system-x86_64 -m 128M -drive file=$(IMAGE),format=raw,if=ide -boot c -vga std
-
-check: $(IMAGE)
-	file $(MBR) $(STAGE2) $(KERNEL_ELF) $(KERNEL_BIN) $(IMAGE)
+check: $(ISO)
+	command -v readelf >/dev/null
+	command -v nm >/dev/null
+	command -v xorriso >/dev/null
+	file $(KERNEL_ELF) $(ISO)
 	readelf -h $(KERNEL_ELF)
+	readelf -l $(KERNEL_ELF)
 	readelf -S $(KERNEL_ELF)
-	od -An -tx1 -j510 -N2 $(MBR)
+	nm -n $(KERNEL_ELF) | grep -E '(_start|kernel_main|limine_framebuffer_request|limine_base_revision)'
+	xorriso -indev $(ISO) -find / -type f -print
+	test -s $(ISO_ROOT)/boot/kernel.elf
+	test -s $(ISO_ROOT)/boot/limine/limine.conf
+	test -s $(ISO_ROOT)/boot/limine/limine-bios.sys
+	$(LIMINE_DIR)/limine bios-install --help >/dev/null 2>&1 || true
 
 clean:
 	rm -rf $(BUILD)
