@@ -39,5 +39,4 @@ exec "$QEMU" \
     -cdrom "$ISO" \
     -boot d \
     -vga std \
-    -no-reboot \
     -no-shutdown
