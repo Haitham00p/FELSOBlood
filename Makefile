@@ -106,7 +106,7 @@ $(KERNEL_ELF): $(KERNEL_OBJECTS) kernel/linker.ld
 	readelf -W -S $@ | grep -Fq '.limine_requests_start' || { echo "ERROR: missing .limine_requests_start section" >&2; readelf -W -S $@; exit 1; }; \
 	readelf -W -S $@ | grep -Fq '.limine_requests_end' || { echo "ERROR: missing .limine_requests_end section" >&2; readelf -W -S $@; exit 1; }; \
 	readelf -W -l $@ | grep -Fq 'LOAD' || { echo "ERROR: kernel has no PT_LOAD segment" >&2; readelf -W -l $@; exit 1; }; \
-	nm $@ | grep -Eq ' _start$' || { echo "ERROR: missing _start symbol" >&2; nm $@; exit 1; }
+	nm $@ | grep -Eq ' _start$$' || { echo "ERROR: missing _start symbol" >&2; nm $@; exit 1; }
 
 $(ISO): $(KERNEL_ELF) limine.conf $(LIMINE_DIR)/.built
 	rm -rf $(ISO_ROOT)
