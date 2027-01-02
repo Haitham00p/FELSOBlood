@@ -53,17 +53,10 @@ install_arch_dependencies() {
     info "Installing FELSOBlood build dependencies from official repositories..."
     "${SUDO[@]}" pacman -S --needed --noconfirm \
         base-devel \
-        gcc \
-        binutils \
         nasm \
         git \
         ca-certificates \
-        xorriso \
-        autoconf \
-        automake \
-        m4 \
-        patch \
-        file \
+        libisoburn \
         qemu-system-x86 \
         coreutils
 }
