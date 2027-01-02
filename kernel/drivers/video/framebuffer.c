@@ -25,17 +25,27 @@ int FbInit32(const fb_boot_info_t *boot)
         boot->width == 0 ||
         boot->height == 0 ||
         boot->bpp != 32 ||
+        boot->memory_model != 1 ||
+        boot->red_mask_size != 8 || boot->green_mask_size != 8 ||
+        boot->blue_mask_size != 8 ||
+        boot->red_position > 24 || boot->green_position > 24 ||
+        boot->blue_position > 24 ||
         boot->width > FB_MAX_WIDTH ||
         boot->height > FB_MAX_HEIGHT ||
         (boot->pitch & 3u) != 0u ||
         boot->pitch < (uint32_t)boot->width * 4u)
         return 0;
 
+    if ((boot->red_position == boot->green_position) ||
+        (boot->red_position == boot->blue_position) ||
+        (boot->green_position == boot->blue_position))
+        return 0;
+
     stride = (uint32_t)boot->pitch / 4u;
     if (stride < boot->width || stride > FB_MAX_WIDTH)
         return 0;
 
-    fb_front = (volatile uint8_t *)(uintptr_t)boot->address;
+    fb_front = (volatile uint8_t *)boot->address;
     width = boot->width;
     height = boot->height;
     pitch_bytes = boot->pitch;
@@ -282,7 +292,10 @@ void FbPresent32(void)
             fb_back + (size_t)y * pitch_pixels;
 
         for (x = dx0; x <= dx1; ++x)
-            dst[x] = src[x] & 0x00FFFFFFu;
+            dst[x] =
+                (((src[x] >> 16) & 0xFFu) <<  boot_red_shift) |
+                (((src[x] >>  8) & 0xFFu) <<  boot_green_shift) |
+                (((src[x]      ) & 0xFFu) <<  boot_blue_shift);
     }
 
     dirty = 0;
