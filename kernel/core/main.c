@@ -194,6 +194,7 @@ void kernel_main(void) {
     TerminalIntWrite32(PitGetFrequency(), C_WHITE);
     TerminalWrite32(" Hz.\n", C_MUTED);
     TerminalWrite32("Interrupts enabled.\n", C_CYAN);
+    TerminalWrite32("FELA: YO SONY, DONT FUCK IT UP U LIL SHIT", 0xFFFF0000);
     InterruptEnable();
     for (;;) __asm__ volatile ("hlt");
 }
