@@ -126,11 +126,15 @@ run: $(ISO)
 
 smoke: $(ISO)
 	rm -f $(BUILD)/boot.log
-	@status=0; timeout 12s $(QEMU) -machine pc -m 128M -cdrom $(ISO) -boot d -display none -serial none -monitor none -debugcon file:$(BUILD)/boot.log -global isa-debugcon.iobase=0xE9 -no-reboot -no-shutdown || status=$$?; \
-	if [ $$status -ne 0 ] && [ $$status -ne 124 ]; then exit $$status; fi
-	grep -q 'LIMINE_HANDOFF_OK' $(BUILD)/boot.log
-	grep -q 'FRAMEBUFFER_OK' $(BUILD)/boot.log
-	grep -q 'KERNEL_INIT_OK' $(BUILD)/boot.log
+	@status=0; timeout 12s $(QEMU) -machine pc -m 128M -vga std -cdrom $(ISO) -boot d -display none -serial none -monitor none -debugcon file:$(BUILD)/boot.log -global isa-debugcon.iobase=0xE9 -no-reboot -no-shutdown || status=$?; \
+	if [ $status -ne 0 ] && [ $status -ne 124 ]; then echo "ERROR: QEMU smoke boot failed (status $status)."; cat $(BUILD)/boot.log 2>/dev/null || true; exit $status; fi
+	@set -eu; for marker in LIMINE_HANDOFF_OK FRAMEBUFFER_OK KERNEL_INIT_OK; do \
+	  if ! grep -Fq "$$marker" $(BUILD)/boot.log; then \
+	    echo "ERROR: smoke test did not reach $$marker."; \
+	    cat $(BUILD)/boot.log 2>/dev/null || true; \
+	    exit 1; \
+	  fi; \
+	done
 
 check: $(ISO)
 	command -v readelf >/dev/null
