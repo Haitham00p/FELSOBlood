@@ -10,7 +10,8 @@ PHDRS
 
 SECTIONS
 {
-    . = 0x100000;
+    /* Limine requires x86-64 kernel PT_LOAD segments in the higher half. */
+    . = 0xffffffff80000000;
 
     .limine_requests_start : ALIGN(8) {
         KEEP(*(.limine_requests_start))
