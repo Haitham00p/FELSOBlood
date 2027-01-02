@@ -314,6 +314,27 @@ protected_mode:
     add edi, 8
     loop .fill_pages
 
+    ; The identity map above is WB by default. The PCI BAR0 framebuffer is
+    ; device memory, so mark every 2 MiB PDE touched by the visible surface
+    ; UC using PCD|PWT (bits 4 and 3). This prevents WB caching of VRAM.
+    ; Surface bytes = pitch * height; include the BAR's offset in its 2 MiB page.
+    mov eax, [fb_address]
+    mov edx, eax
+    and edx, 0x001FFFFF
+    movzx ecx, word [fb_pitch]
+    imul ecx, 768
+    add ecx, edx
+    add ecx, 0x001FFFFF
+    shr ecx, 21
+    shr eax, 21
+    test ecx, ecx
+    jz .paging_error
+    lea edi, [0xB000 + eax * 8]
+.mark_fb_uc:
+    or dword [edi], 0x18       ; PCD | PWT => PAT entry 3 (UC by reset default)
+    add edi, 8
+    loop .mark_fb_uc
+
     mov eax, 0x9000
     mov cr3, eax
     mov eax, cr4
