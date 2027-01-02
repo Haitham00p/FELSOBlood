@@ -32,7 +32,8 @@ stage2_start:
     mov [0x6004], eax
     mov word [0x6008], 1024
     mov word [0x600A], 768
-    mov word [0x600C], 4096
+    mov ax, [fb_pitch]
+    mov [0x600C], ax
     mov byte [0x600E], 32
     mov byte [0x600F], 8       ; red mask size
     mov byte [0x6010], 16      ; red position
@@ -178,12 +179,65 @@ bga_init:
     mov ax, 32
     out dx, ax
 
+    ; Set an explicit virtual surface. The LFB stride is VIRT_WIDTH * 4.
+    mov dx, 0x01CE
+    mov ax, 6
+    out dx, ax
+    mov dx, 0x01CF
+    mov ax, 1024
+    out dx, ax
+
+    mov dx, 0x01CE
+    mov ax, 7
+    out dx, ax
+    mov dx, 0x01CF
+    mov ax, 768
+    out dx, ax
+
     mov dx, 0x01CE
     mov ax, 4
     out dx, ax
     mov dx, 0x01CF
     mov ax, 0x00C1             ; ENABLE | LFB_ENABLED | NOCLEARMEM
     out dx, ax
+
+    ; Read back the programmed virtual width and derive the real byte pitch.
+    mov dx, 0x01CE
+    mov ax, 6
+    out dx, ax
+    mov dx, 0x01CF
+    in ax, dx
+    cmp ax, 1024
+    jne .fail
+    movzx eax, ax
+    shl eax, 2
+    cmp eax, 0xFFFF
+    ja .fail
+    mov [fb_pitch], ax
+
+    ; Verify the active mode instead of passing guessed metadata to the kernel.
+    mov dx, 0x01CE
+    mov ax, 1
+    out dx, ax
+    mov dx, 0x01CF
+    in ax, dx
+    cmp ax, 1024
+    jne .fail
+    mov dx, 0x01CE
+    mov ax, 2
+    out dx, ax
+    mov dx, 0x01CF
+    in ax, dx
+    cmp ax, 768
+    jne .fail
+    mov dx, 0x01CE
+    mov ax, 3
+    out dx, ax
+    mov dx, 0x01CF
+    in ax, dx
+    cmp ax, 32
+    jne .fail
+
     clc
     ret
 .fail:
@@ -289,6 +343,7 @@ BITS 16
 boot_drive: db 0
 saved_flags: dd 0
 fb_address: dd 0
+fb_pitch: dw 0
 disk_msg: db 'FELSOBlood: kernel read failed', 0
 cpu_msg: db 'FELSOBlood: CPU needs CPUID, MSR, PAE and x86-64', 0
 video_msg: db 'FELSOBlood: BGA/PCI linear framebuffer unavailable', 0
