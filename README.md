@@ -6,13 +6,13 @@ FELSOBlood is a freestanding x86-64 operating-system bring-up project. The curre
 
 `BIOS → MBR (LBA 0) → Stage 2 (LBA 1–8) → legacy VGA mode 13h framebuffer → x86-64 long mode → kernel`
 
-Stage 2 uses BIOS EDD reads to load the kernel, asks VGA for a supported 32-bpp linear-framebuffer mode, records its physical address, dimensions, pitch, and RGB channel layout at physical address `0x6000`, then enables paging and long mode. The bootstrap page tables identity-map the first 4 GiB with 2 MiB pages so a typical 32-bit VGA framebuffer physical address is accessible.
+Stage 2 uses BIOS EDD reads to load the kernel, selects VGA Mode 13h (320×200, 256 indexed colors), records the VGA aperture at `0xA0000` plus dimensions and pitch at physical address `0x6000`, then enables paging and long mode. The bootstrap page tables identity-map the first 4 GiB with 2 MiB pages so a typical 32-bit VGA framebuffer physical address is accessible.
 
 The kernel entry clears `.bss`, passes the framebuffer handoff structure to `kernel_main`, and initializes the graphics and terminal layers.
 
 ## Terminal and framebuffer
 
-The framebuffer layer provides pixel, rectangle, line, glyph, scaled-glyph, and string drawing. It honors the VGA pitch and RGB channel masks rather than assuming that every scanline is tightly packed.
+The framebuffer layer provides pixel, rectangle, line, glyph, scaled-glyph, and string drawing. It writes indexed 8-bit pixels to the VGA aperture and programs the VGA DAC with a simple 3:3:2 RGB palette.
 
 The NullOS-inspired terminal API is in `kernel/drivers/terminal/terminal.h` and `kernel/drivers/terminal/terminal.c`. It includes character/string output, batching, integer and hexadecimal output, clear, cursor positioning, backspace, newline, scrolling, input-line redraw, split panes, and cursor refresh. The 8x16 bitmap font is in `kernel/drivers/video/font.c`.
 
@@ -31,7 +31,7 @@ The framebuffer uses a statically reserved 1920×1080 back buffer and dirty-rect
 
 ## Build
 
-Requirements: NASM, GCC/binutils with x86-64 support, Make, and QEMU with a VGA-capable standard VGA device.
+Requirements: NASM, GCC/binutils with x86-64 support, Make, and QEMU with a standard VGA device.
 
 ```sh
 make
@@ -51,7 +51,7 @@ The kernel must fit in 65,024 bytes because the current Stage 2 reads 127 sector
 
 ## Important limitations
 
-- VGA mode enumeration requires a BIOS that exposes a 32-bpp linear framebuffer. If none is available, Stage 2 stops with a diagnostic.
+- Graphics use legacy VGA Mode 13h (320×200×8). No VBE calls or mode enumeration are used.
 - The bootstrap maps physical addresses only in the first 4 GiB. This is sufficient for the current 32-bit VGA physical framebuffer handoff, but is not a general physical-memory manager.
 - The terminal is currently output-only. Keyboard input and a shell are not wired into this kernel yet.
 - Blood compiler/runtime integration is still separate work; the current kernel is C bring-up code.
