@@ -110,19 +110,29 @@ void kernel_main(void) {
     struct limine_framebuffer *fb;
     fb_boot_info_t boot_info;
 
-    if (!LIMINE_BASE_REVISION_SUPPORTED(limine_base_revision))
+    if (!LIMINE_BASE_REVISION_SUPPORTED(limine_base_revision)) {
+        debugcon_write("BOOT_ERROR: LIMINE_BASE_REVISION\\n");
         halt_forever();
-    debugcon_write("LIMINE_HANDOFF_OK\\n");
+    }
+    debugcon_write("LIMINE_HANDOFF_OK\n");
 
     fb_response = limine_framebuffer_request.response;
     if (fb_response == NULL || fb_response->framebuffer_count == 0 ||
-        fb_response->framebuffer_count > 16 || fb_response->framebuffers == NULL)
+        fb_response->framebuffer_count > 16 || fb_response->framebuffers == NULL) {
+        debugcon_write("BOOT_ERROR: FRAMEBUFFER_RESPONSE_MISSING_OR_INVALID\n");
         halt_forever();
+    }
 
     fb = fb_response->framebuffers[0];
-    if (!make_fb_boot_info(fb, &boot_info) || !FbInit32(&boot_info))
+    if (!make_fb_boot_info(fb, &boot_info)) {
+        debugcon_write("BOOT_ERROR: FRAMEBUFFER_METADATA_REJECTED\n");
         halt_forever();
-    debugcon_write("FRAMEBUFFER_OK\\n");
+    }
+    if (!FbInit32(&boot_info)) {
+        debugcon_write("BOOT_ERROR: FRAMEBUFFER_DRIVER_INIT_FAILED\n");
+        halt_forever();
+    }
+    debugcon_write("FRAMEBUFFER_OK\n");
 
     TerminalInit32();
     TerminalClear32(C_BG);
@@ -195,6 +205,7 @@ void kernel_main(void) {
     TerminalWrite32(" Hz.\n", C_MUTED);
     TerminalWrite32("Interrupts enabled.\n", C_CYAN);
     TerminalWrite32("FELA: YO SONY, DONT FUCK IT UP U LIL SHIT", 0xFFFF0000);
+    debugcon_write("KERNEL_INIT_OK\n");
     InterruptEnable();
     for (;;) __asm__ volatile ("hlt");
 }
