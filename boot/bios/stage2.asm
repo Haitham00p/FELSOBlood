@@ -20,9 +20,25 @@ stage2_start:
     int 0x13
     jc disk_error
 
-    ; Obtain a VBE mode with a 32-bit linear framebuffer.
-    call vbe_find_mode
-    jc no_vbe
+    ; Use the original IBM VGA 320x200x256 mode (Mode 13h).
+    ; This is legacy VGA, not VBE. The VGA aperture is at 0xA0000.
+    mov ax, 0x0013
+    int 0x10
+    jc video_error
+
+    ; Boot framebuffer handoff block at physical 0x6000.
+    mov dword [0x6000], 0x46424F4F
+    mov dword [0x6004], 0x000A0000
+    mov word [0x6008], 320
+    mov word [0x600A], 200
+    mov word [0x600C], 320
+    mov byte [0x600E], 8
+    mov byte [0x600F], 0
+    mov byte [0x6010], 0
+    mov byte [0x6011], 0
+    mov byte [0x6012], 0
+    mov byte [0x6013], 0
+    mov byte [0x6014], 0
 
     ; Enable A20, then enter protected mode.
     in al, 0x92
@@ -42,8 +58,8 @@ disk_error:
 cpu_error:
     mov si, cpu_msg
     jmp print_error
-no_vbe:
-    mov si, vbe_msg
+video_error:
+    mov si, video_msg
 print_error:
     cld
 .print:
@@ -96,85 +112,6 @@ cpu_check:
     stc
     ret
 
-; VBE controller info at 0x5000, mode info at 0x5100.
-; Select first supported 32bpp linear-framebuffer mode.
-vbe_find_mode:
-    mov dword [0x5000], 0x32454256 ; Request VBE 2.x controller data ('VBE2').
-    mov ax, 0x4F00
-    mov di, 0x5000
-    int 0x10
-    cmp ax, 0x004F
-    jne .fail
-    mov ax, [0x500E]
-    mov [mode_list_off], ax
-    mov ax, [0x5010]
-    mov [mode_list_seg], ax
-.next_mode:
-    mov ax, [mode_list_seg]
-    mov es, ax
-    mov di, [mode_list_off]
-    mov cx, [es:di]
-    add word [mode_list_off], 2
-    cmp cx, 0xFFFF
-    je .fail
-    mov [candidate_mode], cx
-    xor ax, ax
-    mov es, ax
-    mov di, 0x5100
-    mov ax, 0x4F01
-    int 0x10
-    cmp ax, 0x004F
-    jne .next_mode
-    test word [0x5100], 0x0001
-    jz .next_mode
-    test word [0x5100], 0x0010
-    jz .next_mode
-    test word [0x5100], 0x0080
-    jz .next_mode
-    cmp byte [0x511B], 6       ; Direct-color memory model.
-    jne .next_mode
-    cmp byte [0x5119], 32
-    jne .next_mode
-    cmp word [0x5112], 1920
-    ja .next_mode
-    cmp word [0x5114], 1080
-    ja .next_mode
-    mov ax, [candidate_mode]
-    mov bx, ax
-    or bx, 0x4000
-    mov ax, 0x4F02
-    int 0x10
-    cmp ax, 0x004F
-    jne .next_mode
-
-    ; Boot framebuffer handoff block at physical 0x6000.
-    mov dword [0x6000], 0x46424F4F ; shared boot-info signature
-    mov eax, [0x5128]             ; PhysBasePtr
-    mov [0x6004], eax
-    mov ax, [0x5112]              ; XResolution
-    mov [0x6008], ax
-    mov ax, [0x5114]              ; YResolution
-    mov [0x600A], ax
-    mov ax, [0x5110]              ; BytesPerScanLine
-    mov [0x600C], ax
-    mov byte [0x600E], 32         ; BitsPerPixel
-    mov al, [0x511F]
-    mov [0x600F], al
-    mov al, [0x5120]
-    mov [0x6010], al
-    mov al, [0x5121]
-    mov [0x6011], al
-    mov al, [0x5122]
-    mov [0x6012], al
-    mov al, [0x5123]
-    mov [0x6013], al
-    mov al, [0x5124]
-    mov [0x6014], al
-    clc
-    ret
-.fail:
-    stc
-    ret
 
 BITS 32
 protected_mode:
@@ -240,7 +177,7 @@ mode_list_seg: dw 0
 candidate_mode: dw 0
 disk_msg: db 'FELSOBlood: kernel read failed', 0
 cpu_msg: db 'FELSOBlood: CPU needs CPUID, MSR, PAE and x86-64', 0
-vbe_msg: db 'FELSOBlood: no 32bpp VBE LFB mode', 0
+video_msg: db 'FELSOBlood: VGA mode 13h failed', 0
 align 8
 kernel_dap:
     db 0x10, 0
