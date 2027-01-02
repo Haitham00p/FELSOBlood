@@ -250,10 +250,10 @@ void FbPrintString32(const char *s, uint32_t x, uint32_t y, uint32_t color)
         return;
 
     while (*s) {
-        if (*s == '\\n') {
+        if (*s == '\n') {
             x = start;
             y += FONT_HEIGHT;
-        } else if (*s == '\\t') {
+        } else if (*s == '\t') {
             x += FONT_WIDTH * 4u;
         } else {
             if (width < FONT_WIDTH || x > width - FONT_WIDTH) {
