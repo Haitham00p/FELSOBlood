@@ -29,7 +29,7 @@ KERNEL_OBJECTS := \
 	$(BUILD)/kernel/drivers/video/font.o \
 	$(BUILD)/kernel/drivers/terminal/terminal.o
 
-.PHONY: all run check clean limine
+.PHONY: all run check smoke clean limine
 all: $(ISO)
 
 $(BUILD):
@@ -98,6 +98,14 @@ $(ISO): $(KERNEL_ELF) limine.conf $(LIMINE_DIR)/.built
 
 run: $(ISO)
 	$(QEMU) -machine pc -m 128M -cdrom $(ISO) -boot d -vga std -no-reboot -no-shutdown
+
+smoke: $(ISO)
+	rm -f $(BUILD)/boot.log
+	@status=0; timeout 12s $(QEMU) -machine pc -m 128M -cdrom $(ISO) -boot d -display none -serial none -monitor none -debugcon file:$(BUILD)/boot.log -global isa-debugcon.iobase=0xE9 -no-reboot -no-shutdown || status=$?; \
+	if [ $status -ne 0 ] && [ $status -ne 124 ]; then exit $status; fi
+	grep -q 'LIMINE_HANDOFF_OK' $(BUILD)/boot.log
+	grep -q 'FRAMEBUFFER_OK' $(BUILD)/boot.log
+	grep -q 'KERNEL_INIT_OK' $(BUILD)/boot.log
 
 check: $(ISO)
 	command -v readelf >/dev/null
