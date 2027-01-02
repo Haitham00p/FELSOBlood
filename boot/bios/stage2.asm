@@ -330,7 +330,6 @@ protected_mode:
     test ecx, ecx
     jz .paging_error
     mov edx, eax
-    shr edx, 21
     add edx, ecx
     cmp edx, 2048
     ja .paging_error
