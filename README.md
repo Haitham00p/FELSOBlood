@@ -43,7 +43,7 @@ GCC, binutils, NASM, Make, Git, xorriso, and QEMU.
     make check
     make run
 
-The Makefile fetches the upstream Limine v12.x source into build/limine, builds its BIOS components and installer, creates build/felsoblood.iso, and installs the Limine BIOS boot code into the ISO.
+The Makefile fetches the upstream Limine v12.x source at pinned commit 083179e9b9dea064a9551242e113393f06c7c30b into build/limine, builds its BIOS components and installer, creates build/felsoblood.iso, and installs the Limine BIOS boot code into the ISO.
 
 To boot manually:
 
@@ -60,7 +60,7 @@ make check checks that:
 - The ISO contains the kernel, Limine configuration, and BIOS support file.
 - xorriso can inspect the generated ISO.
 
-These are structural checks, not a substitute for booting and testing the ISO in QEMU and on real hardware.
+The CI pipeline also runs a headless QEMU smoke boot and requires debug-port markers for successful Limine handoff, framebuffer validation, and kernel initialization. This still does not replace testing on real hardware.
 
 ## Current limitations
 
