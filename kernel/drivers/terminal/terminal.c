@@ -57,7 +57,12 @@ term_screen_t *TerminalGetScreen(void){
 }
 void TerminalInit32(void){
     uint32_t x,y;cols=FbGetWidth32()/8u;rows=FbGetHeight32()/16u;
-    if(cols>TERM_MAX_COLS)cols=TERM_MAX_COLS;if(rows>TERM_MAX_ROWS)rows=TERM_MAX_ROWS;
+    if (cols > TERM_MAX_COLS) {
+        cols = TERM_MAX_COLS;
+    }
+    if (rows > TERM_MAX_ROWS) {
+        rows = TERM_MAX_ROWS;
+    }
     if(!cols||!rows)return;
     for(y=0;y<rows;y++){row_dirty[y]=1;for(x=0;x<cols;x++){cells[y][x].ch=' ';cells[y][x].fg=0xFFFFFFu;cells[y][x].bg=bg_color;cells[y][x].dirty=1;}}
     cx=cy=active_pane=pane_x[0]=pane_y[0]=pane_x[1]=pane_y[1]=0;split=false;initialized=true;render_all();
@@ -101,7 +106,10 @@ void TerminalClear32(uint32_t color){
     cx=cy=0;pane_x[active_pane]=pane_y[active_pane]=0;if(!batch_depth)render_all();
 }
 void TerminalSetCursor32(uint32_t x,uint32_t y){
-    if(!initialized)return;invalidate(pane_start(active_pane)+cx,cy);
+    if (!initialized) {
+        return;
+    }
+    invalidate(pane_start(active_pane) + cx, cy);
     cx=x/8u;cy=y/16u;if(cx>=pane_cols(active_pane))cx=pane_cols(active_pane)-1u;if(cy>=rows)cy=rows-1u;
     pane_x[active_pane]=cx;pane_y[active_pane]=cy;invalidate(pane_start(active_pane)+cx,cy);if(!batch_depth)render_all();
 }
@@ -151,7 +159,14 @@ void TerminalSplitDisablePromote(uint32_t p){
 }
 void TerminalRedrawInputLine32(const char *prompt,uint32_t pc,const char *command,uint32_t cc,uint32_t pos){
     uint32_t i=0,start=pane_start(active_pane),n=pane_cols(active_pane),plen=0;
-    if(!initialized||cy>=rows)return;if(prompt)while(prompt[plen])plen++;
+    if (!initialized || cy >= rows) {
+        return;
+    }
+    if (prompt) {
+        while (prompt[plen]) {
+            plen++;
+        }
+    }
     TerminalBeginBatch32();
     for(i=0;i<n;i++){char ch=' ';uint32_t color=pc;
         if(prompt&&i<plen)ch=prompt[i];else if(command&&command[i-plen]){ch=command[i-plen];color=cc;}
