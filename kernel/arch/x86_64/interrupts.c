@@ -33,6 +33,7 @@ static idt_entry_t idt[IDT_ENTRIES] __attribute__((aligned(16)));
 static irq_handler_t irq_handlers[16];
 static volatile uint64_t irq_counts[16];
 static uint16_t pic_mask = 0xFFFFu;
+static uint16_t code_selector;
 
 static inline void outb(uint16_t port, uint8_t value) {
     __asm__ volatile ("outb %0, %1" : : "a"(value), "Nd"(port));
@@ -51,7 +52,7 @@ static inline void io_wait(void) {
 static void IdtSetGate(uint8_t vector, uintptr_t handler) {
     idt_entry_t *entry = &idt[vector];
     entry->offset_low = (uint16_t)(handler & 0xFFFFu);
-    entry->selector = 0x18u; /* Stage2 GDT: 64-bit code descriptor. */
+    entry->selector = code_selector; /* Use the code segment Limine entered with. */
     entry->ist = 0;
     entry->attributes = 0x8Eu; /* Present, ring 0, interrupt gate. */
     entry->offset_middle = (uint16_t)((handler >> 16) & 0xFFFFu);
@@ -85,6 +86,9 @@ static void PicRemap(void) {
 
 void InterruptInit(void) {
     __asm__ volatile ("cli");
+    __asm__ volatile ("mov %%cs, %0" : "=r"(code_selector));
+    if (code_selector == 0)
+        for (;;) __asm__ volatile ("hlt");
     for (uint32_t i = 0; i < IDT_ENTRIES; ++i) {
         uint64_t *words = (uint64_t *)&idt[i];
         words[0] = 0;
