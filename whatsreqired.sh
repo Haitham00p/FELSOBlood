@@ -1,9 +1,13 @@
 #!/usr/bin/env bash
-# FELSOBlood: install build dependencies and build/validate the BIOS ISO.
+# FELSOBlood: install host build dependencies, build, validate, and optionally run.
 set -Eeuo pipefail
 
 ROOT_DIR="$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")" && pwd)"
 cd "$ROOT_DIR"
+
+SUDO=()
+DISTRO_ID=""
+DISTRO_LIKE=""
 
 die() {
     printf '[FELSOBlood] ERROR: %s\n' "$*" >&2
@@ -14,8 +18,12 @@ info() {
     printf '\n[FELSOBlood] %s\n' "$*"
 }
 
+warn() {
+    printf '[FELSOBlood] WARNING: %s\n' "$*" >&2
+}
+
 need_sudo() {
-    if [[ "${EUID}" -eq 0 ]]; then
+    if [[ "$EUID" -eq 0 ]]; then
         SUDO=()
     elif command -v sudo >/dev/null 2>&1; then
         SUDO=(sudo)
@@ -24,21 +32,54 @@ need_sudo() {
     fi
 }
 
+detect_distribution() {
+    [[ -r /etc/os-release ]] || die "/etc/os-release is missing; cannot identify this Linux distribution."
+
+    # shellcheck disable=SC1091
+    source /etc/os-release
+    DISTRO_ID="${ID,,}"
+    DISTRO_LIKE="${ID_LIKE,,}"
+
+    info "Detected distribution: ${PRETTY_NAME:-$DISTRO_ID}"
+}
+
+install_arch_dependencies() {
+    command -v pacman >/dev/null 2>&1 || die "Arch-based system detected, but pacman was not found."
+    need_sudo
+
+    info "Synchronizing Arch package databases and upgrading installed packages..."
+    "${SUDO[@]}" pacman -Syu --needed --noconfirm
+
+    info "Installing FELSOBlood build dependencies from official repositories..."
+    "${SUDO[@]}" pacman -S --needed --noconfirm \
+        base-devel \
+        gcc \
+        binutils \
+        nasm \
+        git \
+        ca-certificates \
+        xorriso \
+        autoconf \
+        automake \
+        m4 \
+        patch \
+        file \
+        qemu-system-x86 \
+        coreutils
+}
+
 install_debian_dependencies() {
-    command -v apt-get >/dev/null 2>&1 || die "this installer supports Debian/Ubuntu systems using apt-get."
+    command -v apt-get >/dev/null 2>&1 || die "APT was selected but apt-get was not found."
     need_sudo
 
     info "Updating APT package indexes..."
     "${SUDO[@]}" apt-get update
 
-    info "Installing required packages..."
+    info "Installing FELSOBlood build dependencies..."
     "${SUDO[@]}" apt-get install -y \
         build-essential \
         gcc \
         binutils \
-        clang \
-        lld \
-        llvm \
         make \
         nasm \
         git \
@@ -53,12 +94,32 @@ install_debian_dependencies() {
         coreutils
 }
 
+install_dependencies() {
+    detect_distribution
+
+    case "$DISTRO_ID" in
+        arch|manjaro|endeavouros|garuda|artix)
+            install_arch_dependencies
+            ;;
+        debian|ubuntu|linuxmint|pop|kali|elementary)
+            install_debian_dependencies
+            ;;
+        *)
+            case " $DISTRO_LIKE " in
+                *" arch "*) install_arch_dependencies ;;
+                *" debian "*) install_debian_dependencies ;;
+                *)
+                    die "Unsupported distribution '$DISTRO_ID'. Supported families: Arch and Debian/Ubuntu. Install the dependencies listed in README.md manually."
+                    ;;
+            esac
+            ;;
+    esac
+}
+
 check_commands() {
     local commands=(
-        bash make gcc ld nm readelf nasm git xorriso
-        clang ld.lld llvm-objcopy llvm-objdump llvm-readelf
-        autoconf automake m4 patch file
-        qemu-system-x86_64 timeout
+        bash make gcc ld nm readelf objcopy objdump nasm git xorriso
+        autoconf automake m4 patch file qemu-system-x86_64 timeout
     )
     local missing=()
     local command_name
@@ -71,13 +132,19 @@ check_commands() {
         printf '[FELSOBlood] Missing commands: %s\n' "${missing[*]}" >&2
         die "dependency installation did not provide every required command."
     fi
+
+    # Limine's build must receive a real host compiler. Do not silently pass
+    # a stale CC_FOR_TARGET=clang setting on systems where clang is absent.
+    if [[ -n "${CC_FOR_TARGET:-}" ]] && ! command -v "$CC_FOR_TARGET" >/dev/null 2>&1; then
+        warn "CC_FOR_TARGET='$CC_FOR_TARGET' is unavailable; using gcc."
+        unset CC_FOR_TARGET
+    fi
 }
 
 main() {
-    info "Installing Debian/Ubuntu build dependencies..."
-    install_debian_dependencies
+    install_dependencies
 
-    info "Checking required commands..."
+    info "Checking required host tools..."
     check_commands
 
     info "Cleaning previous build artifacts..."
@@ -92,7 +159,7 @@ main() {
     info "Running the headless QEMU boot smoke test..."
     make smoke
 
-    info "All requested build and validation steps completed."
+    info "All build and validation steps completed successfully."
     printf 'ISO: %s/build/felsoblood.iso\n' "$ROOT_DIR"
 
     if [[ "${1:-}" == "--run" ]]; then
@@ -100,7 +167,7 @@ main() {
         make run
     else
         printf '\nTo launch the OS in QEMU, run: make run\n'
-        printf 'To install dependencies/build/check/smoke-test again, run: ./whatsreqired.sh\n'
+        printf 'To install dependencies, build, check, and smoke-test again, run: ./whatsreqired.sh\n'
     fi
 }
 
