@@ -7,6 +7,7 @@ XORRISO ?= xorriso
 
 BUILD := build
 LIMINE_BRANCH ?= v12.x
+LIMINE_COMMIT ?= 083179e9b9dea064a9551242e113393f06c7c30b
 LIMINE_DIR := $(BUILD)/limine
 LIMINE_PREFIX := $(BUILD)/limine-install
 LIMINE_SHARE := $(LIMINE_PREFIX)/share/limine
@@ -43,6 +44,8 @@ $(LIMINE_DIR)/.built: | $(BUILD)
 	command -v patch >/dev/null
 	rm -rf $(LIMINE_DIR) $(LIMINE_PREFIX)
 	$(GIT) clone --depth=1 --branch $(LIMINE_BRANCH) https://github.com/limine-bootloader/limine.git $(LIMINE_DIR)
+	$(GIT) -C $(LIMINE_DIR) checkout --detach $(LIMINE_COMMIT)
+	test "$($(GIT) -C $(LIMINE_DIR) rev-parse HEAD)" = "$(LIMINE_COMMIT)"
 	cd $(LIMINE_DIR) && ./bootstrap
 	cd $(LIMINE_DIR) && ./configure --prefix="$(abspath $(LIMINE_PREFIX))" --enable-bios --enable-bios-cd
 	$(MAKE) -C $(LIMINE_DIR)
@@ -62,6 +65,10 @@ $(BUILD)/kernel/arch/x86_64/interrupts.o: kernel/arch/x86_64/interrupts.asm | $(
 	mkdir -p $(@D)
 	$(NASM) -f elf64 $< -o $@
 
+$(BUILD)/kernel/arch/x86_64/interrupts_c.o: kernel/arch/x86_64/interrupts.c | $(BUILD)
+	mkdir -p $(@D)
+	$(CC) $(CFLAGS) -c $< -o $@
+
 $(BUILD)/kernel/%.o: kernel/%.c | $(BUILD)
 	mkdir -p $(@D)
 	$(CC) $(CFLAGS) -c $< -o $@
@@ -72,6 +79,7 @@ $(KERNEL_ELF): $(KERNEL_OBJECTS) kernel/linker.ld
 	readelf -h $@ | grep -q 'Advanced Micro Devices X86-64'
 	readelf -S $@ | grep -q '.limine_requests_start'
 	readelf -S $@ | grep -q '.limine_requests_end'
+	readelf -l $@ | grep -q 'LOAD'
 	nm $@ | grep -q ' _start$$'
 
 $(ISO): $(KERNEL_ELF) limine.conf $(LIMINE_DIR)/.built
@@ -100,7 +108,11 @@ check: $(ISO)
 	readelf -l $(KERNEL_ELF)
 	readelf -S $(KERNEL_ELF)
 	nm -n $(KERNEL_ELF) | grep -E '(_start|kernel_main|limine_framebuffer_request|limine_base_revision)'
-	xorriso -indev $(ISO) -find / -type f -print
+	mkdir -p $(BUILD)/verify
+	xorriso -osirrox on -indev $(ISO) -extract /boot/kernel.elf $(BUILD)/verify/kernel.elf -extract /boot/limine/limine.conf $(BUILD)/verify/limine.conf -extract /boot/limine/limine-bios.sys $(BUILD)/verify/limine-bios.sys
+	cmp $(KERNEL_ELF) $(BUILD)/verify/kernel.elf
+	cmp limine.conf $(BUILD)/verify/limine.conf
+	cmp $(LIMINE_SHARE)/limine-bios.sys $(BUILD)/verify/limine-bios.sys
 	test -s $(ISO_ROOT)/boot/kernel.elf
 	test -s $(ISO_ROOT)/boot/limine/limine.conf
 	test -s $(ISO_ROOT)/boot/limine/limine-bios.sys
