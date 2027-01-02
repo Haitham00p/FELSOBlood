@@ -45,7 +45,7 @@ $(LIMINE_DIR)/.built: | $(BUILD)
 	rm -rf $(LIMINE_DIR) $(LIMINE_PREFIX)
 	$(GIT) clone --depth=1 --branch $(LIMINE_BRANCH) https://github.com/limine-bootloader/limine.git $(LIMINE_DIR)
 	$(GIT) -C $(LIMINE_DIR) checkout --detach $(LIMINE_COMMIT)
-	test "$($(GIT) -C $(LIMINE_DIR) rev-parse HEAD)" = "$(LIMINE_COMMIT)"
+	test "$$($(GIT) -C $(LIMINE_DIR) rev-parse HEAD)" = "$(LIMINE_COMMIT)"
 	cd $(LIMINE_DIR) && ./bootstrap
 	cd $(LIMINE_DIR) && ./configure --prefix="$(abspath $(LIMINE_PREFIX))" --enable-bios --enable-bios-cd
 	$(MAKE) -C $(LIMINE_DIR)
