@@ -6,6 +6,7 @@ cd "$ROOT_DIR"
 
 ISO=build/felsoblood.iso
 QEMU=qemu-system-x86_64
+QEMU_DISPLAY="${QEMU_DISPLAY:-sdl}"
 QEMU_MEMORY=128M
 
 die() {
@@ -39,4 +40,5 @@ exec "$QEMU" \
     -cdrom "$ISO" \
     -boot d \
     -vga std \
+    -display "$QEMU_DISPLAY" \
     -no-shutdown
