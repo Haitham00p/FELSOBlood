@@ -30,9 +30,9 @@ static void FbInitVgaPalette(void) {
 }
 int FbInit32(const fb_boot_info_t *boot){
     if(!boot||boot->magic!=FB_BOOT_MAGIC||!boot->address||
-       !boot->width||!boot->height||boot->bpp!=32||
+       !boot->width||!boot->height||boot->bpp!=8||
        boot->width>FB_MAX_WIDTH||boot->height>FB_MAX_HEIGHT||
-       boot->pitch<(uint32_t)boot->width*4u)return 0;
+       boot->pitch<boot->width)return 0;
     fb_front=(volatile uint8_t *)(uintptr_t)boot->address;
     width=boot->width;height=boot->height;pitch=boot->pitch;
     FbInitVgaPalette();
