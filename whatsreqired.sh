@@ -6,12 +6,12 @@ ROOT_DIR="$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")" && pwd)"
 cd "$ROOT_DIR"
 
 die() {
-    printf '[FELSOBlood] ERROR: %s\n' "$*" >&2
+    printf '[FELSOBlood] ERROR: %s\\n' "$*" >&2
     exit 1
 }
 
 info() {
-    printf '\n[FELSOBlood] %s\n' "$*"
+    printf '\\n[FELSOBlood] %s\\n' "$*"
 }
 
 need_sudo() {
@@ -32,27 +32,31 @@ install_debian_dependencies() {
     "${SUDO[@]}" apt-get update
 
     info "Installing required packages..."
-    "${SUDO[@]}" apt-get install -y \
-        build-essential \
-        gcc \
-        binutils \
-        make \
-        nasm \
-        git \
-        ca-certificates \
-        xorriso \
-        autoconf \
-        automake \
-        m4 \
-        patch \
-        file \
-        qemu-system-x86 \
+    "${SUDO[@]}" apt-get install -y \\
+        build-essential \\
+        gcc \\
+        binutils \\
+        clang \\
+        lld \\
+        llvm \\
+        make \\
+        nasm \\
+        git \\
+        ca-certificates \\
+        xorriso \\
+        autoconf \\
+        automake \\
+        m4 \\
+        patch \\
+        file \\
+        qemu-system-x86 \\
         coreutils
 }
 
 check_commands() {
     local commands=(
         bash make gcc ld nm readelf nasm git xorriso
+        clang ld.lld llvm-objcopy llvm-objdump llvm-readelf
         autoconf automake m4 patch file
         qemu-system-x86_64 timeout
     )
@@ -64,7 +68,7 @@ check_commands() {
     done
 
     if (("${#missing[@]}" > 0)); then
-        printf '[FELSOBlood] Missing commands: %s\n' "${missing[*]}" >&2
+        printf '[FELSOBlood] Missing commands: %s\\n' "${missing[*]}" >&2
         die "dependency installation did not provide every required command."
     fi
 }
@@ -89,14 +93,14 @@ main() {
     make smoke
 
     info "All requested build and validation steps completed."
-    printf 'ISO: %s/build/felsoblood.iso\n' "$ROOT_DIR"
+    printf 'ISO: %s/build/felsoblood.iso\\n' "$ROOT_DIR"
 
     if [[ "${1:-}" == "--run" ]]; then
         info "Launching the ISO in QEMU..."
         make run
     else
-        printf '\nTo launch the OS in QEMU, run: make run\n'
-        printf 'To install dependencies/build/check/smoke-test again, run: ./whatsreqired.sh\n'
+        printf '\\nTo launch the OS in QEMU, run: make run\\n'
+        printf 'To install dependencies/build/check/smoke-test again, run: ./whatsreqired.sh\\n'
     fi
 }
 
