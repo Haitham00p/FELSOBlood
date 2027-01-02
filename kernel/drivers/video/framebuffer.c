@@ -11,6 +11,7 @@ static uint32_t width;
 static uint32_t height;
 static uint32_t pitch_bytes;
 static uint32_t pitch_pixels;
+static uint8_t boot_red_shift, boot_green_shift, boot_blue_shift;
 static int ready;
 static int dirty;
 static uint32_t dx0, dy0, dx1, dy1;
@@ -36,9 +37,9 @@ int FbInit32(const fb_boot_info_t *boot)
         boot->pitch < (uint32_t)boot->width * 4u)
         return 0;
 
-    if ((boot->red_position == boot->green_position) ||
-        (boot->red_position == boot->blue_position) ||
-        (boot->green_position == boot->blue_position))
+    if ((((0xFFu << boot->red_position) & (0xFFu << boot->green_position)) != 0u) ||
+        (((0xFFu << boot->red_position) & (0xFFu << boot->blue_position)) != 0u) ||
+        (((0xFFu << boot->green_position) & (0xFFu << boot->blue_position)) != 0u))
         return 0;
 
     stride = (uint32_t)boot->pitch / 4u;
@@ -50,6 +51,9 @@ int FbInit32(const fb_boot_info_t *boot)
     height = boot->height;
     pitch_bytes = boot->pitch;
     pitch_pixels = stride;
+    boot_red_shift = boot->red_position;
+    boot_green_shift = boot->green_position;
+    boot_blue_shift = boot->blue_position;
     ready = 1;
 
     FbCleanScreen32(0);
