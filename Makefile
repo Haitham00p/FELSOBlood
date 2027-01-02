@@ -20,15 +20,15 @@ ISO := $(BUILD)/felsoblood.iso
 CFLAGS := -std=c11 -O2 -Wall -Wextra -Werror -ffreestanding -fno-pie -fno-stack-protector -fno-builtin -m64 -mno-red-zone -mgeneral-regs-only -Ikernel/include -Ikernel/drivers/video
 LDFLAGS := -m elf_x86_64 -nostdlib -z max-page-size=0x1000 -T kernel/linker.ld
 
-KERNEL_OBJECTS := \\
-	$(BUILD)/kernel/arch/x86_64/entry.o \\
-	$(BUILD)/kernel/arch/x86_64/interrupts.o \\
-	$(BUILD)/kernel/arch/x86_64/interrupts_c.o \\
-	$(BUILD)/kernel/arch/x86_64/limine_requests.o \\
-	$(BUILD)/kernel/arch/x86_64/pit.o \\
-	$(BUILD)/kernel/core/main.o \\
-	$(BUILD)/kernel/drivers/video/framebuffer.o \\
-	$(BUILD)/kernel/drivers/video/font.o \\
+KERNEL_OBJECTS := \
+	$(BUILD)/kernel/arch/x86_64/entry.o \
+	$(BUILD)/kernel/arch/x86_64/interrupts.o \
+	$(BUILD)/kernel/arch/x86_64/interrupts_c.o \
+	$(BUILD)/kernel/arch/x86_64/limine_requests.o \
+	$(BUILD)/kernel/arch/x86_64/pit.o \
+	$(BUILD)/kernel/core/main.o \
+	$(BUILD)/kernel/drivers/video/framebuffer.o \
+	$(BUILD)/kernel/drivers/video/font.o \
 	$(BUILD)/kernel/drivers/terminal/terminal.o
 
 .PHONY: all run check smoke clean limine
@@ -39,31 +39,31 @@ $(BUILD):
 
 # Fetch the pinned Limine source only when needed. Reuse a valid checkout.
 $(LIMINE_DIR)/.built: | $(BUILD)
-	@set -eu; \\
-	command -v $(GIT) >/dev/null; \\
-	command -v make >/dev/null; \\
-	command -v $(NASM) >/dev/null; \\
-	command -v autoconf >/dev/null; \\
-	command -v automake >/dev/null; \\
-	command -v patch >/dev/null; \\
-	command -v $(CLANG) >/dev/null || { echo "ERROR: $(CLANG) is required to build Limine. Install clang." >&2; exit 1; }; \\
-	command -v $(LLD) >/dev/null || { echo "ERROR: $(LLD) is required to build Limine. Install lld." >&2; exit 1; }; \\
-	if [ ! -d "$(LIMINE_DIR)/.git" ]; then \\
-	  if [ -e "$(LIMINE_DIR)" ]; then rm -rf "$(LIMINE_DIR)"; fi; \\
-	  $(GIT) clone --filter=blob:none --no-checkout https://github.com/limine-bootloader/limine.git "$(LIMINE_DIR)"; \\
-	fi; \\
-	if ! $(GIT) -C "$(LIMINE_DIR)" cat-file -e "$(LIMINE_COMMIT)^{commit}" 2>/dev/null; then \\
-	  $(GIT) -C "$(LIMINE_DIR)" fetch --depth=1 origin "$(LIMINE_COMMIT)"; \\
-	fi; \\
-	$(GIT) -C "$(LIMINE_DIR)" checkout --detach "$(LIMINE_COMMIT)"; \\
-	test "$$($(GIT) -C "$(LIMINE_DIR)" rev-parse HEAD)" = "$(LIMINE_COMMIT)"; \\
-	if [ ! -x "$(LIMINE_DIR)/configure" ]; then (cd "$(LIMINE_DIR)" && ./bootstrap); fi; \\
-	cd "$(LIMINE_DIR)" && CC_FOR_TARGET="$$(command -v $(CLANG))" LD_FOR_TARGET="$$(command -v $(LLD))" ./configure --prefix="$(abspath $(LIMINE_PREFIX))" --enable-bios --enable-bios-cd; \\
-	CC_FOR_TARGET="$$(command -v $(CLANG))" LD_FOR_TARGET="$$(command -v $(LLD))" $(MAKE) -C "$(LIMINE_DIR)"; \\
-	$(MAKE) -C "$(LIMINE_DIR)" install; \\
-	test -x "$(LIMINE_PREFIX)/bin/limine"; \\
-	test -s "$(LIMINE_SHARE)/limine-bios.sys"; \\
-	test -s "$(LIMINE_SHARE)/limine-bios-cd.bin"; \\
+	@set -eu; \
+	command -v $(GIT) >/dev/null; \
+	command -v make >/dev/null; \
+	command -v $(NASM) >/dev/null; \
+	command -v autoconf >/dev/null; \
+	command -v automake >/dev/null; \
+	command -v patch >/dev/null; \
+	command -v $(CLANG) >/dev/null || { echo "ERROR: $(CLANG) is required to build Limine. Install clang." >&2; exit 1; }; \
+	command -v $(LLD) >/dev/null || { echo "ERROR: $(LLD) is required to build Limine. Install lld." >&2; exit 1; }; \
+	if [ ! -d "$(LIMINE_DIR)/.git" ]; then \
+	  if [ -e "$(LIMINE_DIR)" ]; then rm -rf "$(LIMINE_DIR)"; fi; \
+	  $(GIT) clone --filter=blob:none --no-checkout https://github.com/limine-bootloader/limine.git "$(LIMINE_DIR)"; \
+	fi; \
+	if ! $(GIT) -C "$(LIMINE_DIR)" cat-file -e "$(LIMINE_COMMIT)^{commit}" 2>/dev/null; then \
+	  $(GIT) -C "$(LIMINE_DIR)" fetch --depth=1 origin "$(LIMINE_COMMIT)"; \
+	fi; \
+	$(GIT) -C "$(LIMINE_DIR)" checkout --detach "$(LIMINE_COMMIT)"; \
+	test "$$($(GIT) -C "$(LIMINE_DIR)" rev-parse HEAD)" = "$(LIMINE_COMMIT)"; \
+	if [ ! -x "$(LIMINE_DIR)/configure" ]; then (cd "$(LIMINE_DIR)" && ./bootstrap); fi; \
+	cd "$(LIMINE_DIR)" && CC_FOR_TARGET="$$(command -v $(CLANG))" LD_FOR_TARGET="$$(command -v $(LLD))" ./configure --prefix="$(abspath $(LIMINE_PREFIX))" --enable-bios --enable-bios-cd; \
+	CC_FOR_TARGET="$$(command -v $(CLANG))" LD_FOR_TARGET="$$(command -v $(LLD))" $(MAKE) -C "$(LIMINE_DIR)"; \
+	$(MAKE) -C "$(LIMINE_DIR)" install; \
+	test -x "$(LIMINE_PREFIX)/bin/limine"; \
+	test -s "$(LIMINE_SHARE)/limine-bios.sys"; \
+	test -s "$(LIMINE_SHARE)/limine-bios-cd.bin"; \
 	touch "$@"
 
 limine: $(LIMINE_DIR)/.built
@@ -100,9 +100,9 @@ $(ISO): $(KERNEL_ELF) limine.conf $(LIMINE_DIR)/.built
 	cp limine.conf $(ISO_ROOT)/boot/limine/limine.conf
 	cp $(LIMINE_SHARE)/limine-bios.sys $(ISO_ROOT)/boot/limine/limine-bios.sys
 	cp $(LIMINE_SHARE)/limine-bios-cd.bin $(ISO_ROOT)/boot/limine/limine-bios-cd.bin
-	$(XORRISO) -as mkisofs -R -r -J \\
-		-b boot/limine/limine-bios-cd.bin \\
-		-no-emul-boot -boot-load-size 4 -boot-info-table \\
+	$(XORRISO) -as mkisofs -R -r -J \
+		-b boot/limine/limine-bios-cd.bin \
+		-no-emul-boot -boot-load-size 4 -boot-info-table \
 		$(ISO_ROOT) -o $@
 	$(LIMINE_PREFIX)/bin/limine bios-install $@
 	test -s $@
@@ -112,7 +112,7 @@ run: $(ISO)
 
 smoke: $(ISO)
 	rm -f $(BUILD)/boot.log
-	@status=0; timeout 12s $(QEMU) -machine pc -m 128M -cdrom $(ISO) -boot d -display none -serial none -monitor none -debugcon file:$(BUILD)/boot.log -global isa-debugcon.iobase=0xE9 -no-reboot -no-shutdown || status=$$?; \\
+	@status=0; timeout 12s $(QEMU) -machine pc -m 128M -cdrom $(ISO) -boot d -display none -serial none -monitor none -debugcon file:$(BUILD)/boot.log -global isa-debugcon.iobase=0xE9 -no-reboot -no-shutdown || status=$$?; \
 	if [ $$status -ne 0 ] && [ $$status -ne 124 ]; then exit $$status; fi
 	grep -q 'LIMINE_HANDOFF_OK' $(BUILD)/boot.log
 	grep -q 'FRAMEBUFFER_OK' $(BUILD)/boot.log
