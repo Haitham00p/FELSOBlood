@@ -85,7 +85,7 @@ bga_init:
     out dx, ax
     mov dx, 0x01CF
     in ax, dx
-    cmp ax, 0xB0C0
+    cmp ax, 0xB0C2             ; LFB support starts with BGA revision 2.
     jb .fail
     cmp ax, 0xB0C5
     ja .fail
@@ -119,6 +119,10 @@ bga_init:
     in eax, dx
     test eax, 1
     jnz .fail                    ; BAR0 must be a memory BAR.
+    mov edx, eax
+    and edx, 6
+    cmp edx, 4
+    je .fail                     ; This boot handoff currently supports 32-bit BARs.
     and eax, 0xFFFFFFF0
     test eax, eax
     jz .fail
@@ -132,17 +136,17 @@ bga_init:
     mov dx, 0x0CF8
     out dx, eax
     mov dx, 0x0CFC
-    in eax, dx
-    or eax, 2
-    mov dx, 0x0CF8
-    mov ebx, 0x80000004
+    in ax, dx
+    or ax, 2                    ; PCI_COMMAND_MEMORY
+    mov bx, ax
+    mov eax, 0x80000004
     movzx edx, si
     shl edx, 11
-    or ebx, edx
-    mov eax, ebx
+    or eax, edx
+    mov dx, 0x0CF8
     out dx, eax
     mov dx, 0x0CFC
-    mov eax, 2
+    mov ax, bx
     out dx, ax
 
     ; Disable display, program 1024x768x32, then enable LFB without clearing VRAM.
