@@ -20,25 +20,26 @@ stage2_start:
     int 0x13
     jc disk_error
 
-    ; Use the original IBM VGA 320x200x256 mode (Mode 13h).
-    ; This is legacy VGA, not VBE. The VGA aperture is at 0xA0000.
-    mov ax, 0x0013
-    int 0x10
+    ; Initialize the Bochs Graphics Adapter directly through DISPI I/O ports.
+    ; This does NOT call INT 10h / VBE. The PCI BAR0 supplies the real LFB address.
+    call bga_init
     jc video_error
 
-    ; Boot framebuffer handoff block at physical 0x6000.
+    ; Boot framebuffer handoff structure at physical 0x6000.
+    ; Layout matches kernel/include/boot/bootinfo.h exactly.
     mov dword [0x6000], 0x46424F4F
-    mov dword [0x6004], 0x000A0000
-    mov word [0x6008], 320
-    mov word [0x600A], 200
-    mov word [0x600C], 320
-    mov byte [0x600E], 8
-    mov byte [0x600F], 0
-    mov byte [0x6010], 0
-    mov byte [0x6011], 0
-    mov byte [0x6012], 0
-    mov byte [0x6013], 0
-    mov byte [0x6014], 0
+    mov eax, [fb_address]
+    mov [0x6004], eax
+    mov word [0x6008], 1024
+    mov word [0x600A], 768
+    mov word [0x600C], 4096
+    mov byte [0x600E], 32
+    mov byte [0x600F], 8       ; red mask size
+    mov byte [0x6010], 16      ; red position
+    mov byte [0x6011], 8       ; green mask size
+    mov byte [0x6012], 8       ; green position
+    mov byte [0x6013], 8       ; blue mask size
+    mov byte [0x6014], 0       ; blue position
 
     ; Enable A20, then enter protected mode.
     in al, 0x92
@@ -73,6 +74,117 @@ print_error:
     cli
     hlt
     jmp .halt
+
+; BGA DISPI registers: index 0x1CE, data 0x1CF.
+; We use the emulated Bochs/QEMU adapter as the first linear-framebuffer backend.
+; PCI 00:00..00:1F is scanned for QEMU/Bochs VGA ID 1234:1111.
+bga_init:
+    ; Check for a compatible DISPI implementation (BGA ID B0C0..B0C5).
+    mov dx, 0x01CE
+    xor ax, ax
+    out dx, ax
+    mov dx, 0x01CF
+    in ax, dx
+    cmp ax, 0xB0C0
+    jb .fail
+    cmp ax, 0xB0C5
+    ja .fail
+
+    ; Find the PCI device and read BAR0 (the framebuffer physical address).
+    xor si, si
+.pci_scan:
+    mov eax, 0x80000000
+    movzx edx, si
+    shl edx, 11
+    or eax, edx
+    mov dx, 0x0CF8
+    out dx, eax
+    mov dx, 0x0CFC
+    in eax, dx
+    cmp eax, 0x11111234
+    je .pci_found
+    inc si
+    cmp si, 32
+    jb .pci_scan
+    jmp .fail
+
+.pci_found:
+    mov eax, 0x80000010
+    movzx edx, si
+    shl edx, 11
+    or eax, edx
+    mov dx, 0x0CF8
+    out dx, eax
+    mov dx, 0x0CFC
+    in eax, dx
+    test eax, 1
+    jnz .fail                    ; BAR0 must be a memory BAR.
+    and eax, 0xFFFFFFF0
+    test eax, eax
+    jz .fail
+    mov [fb_address], eax
+
+    ; Enable PCI memory-space decoding for the adapter.
+    mov eax, 0x80000004
+    movzx edx, si
+    shl edx, 11
+    or eax, edx
+    mov dx, 0x0CF8
+    out dx, eax
+    mov dx, 0x0CFC
+    in eax, dx
+    or eax, 2
+    mov dx, 0x0CF8
+    mov ebx, 0x80000004
+    movzx edx, si
+    shl edx, 11
+    or ebx, edx
+    mov eax, ebx
+    out dx, eax
+    mov dx, 0x0CFC
+    mov eax, 2
+    out dx, ax
+
+    ; Disable display, program 1024x768x32, then enable LFB without clearing VRAM.
+    mov dx, 0x01CE
+    mov ax, 4
+    out dx, ax
+    mov dx, 0x01CF
+    xor ax, ax
+    out dx, ax
+
+    mov dx, 0x01CE
+    mov ax, 1
+    out dx, ax
+    mov dx, 0x01CF
+    mov ax, 1024
+    out dx, ax
+
+    mov dx, 0x01CE
+    mov ax, 2
+    out dx, ax
+    mov dx, 0x01CF
+    mov ax, 768
+    out dx, ax
+
+    mov dx, 0x01CE
+    mov ax, 3
+    out dx, ax
+    mov dx, 0x01CF
+    mov ax, 32
+    out dx, ax
+
+    mov dx, 0x01CE
+    mov ax, 4
+    out dx, ax
+    mov dx, 0x01CF
+    mov ax, 0x00C1             ; ENABLE | LFB_ENABLED | NOCLEARMEM
+    out dx, ax
+    clc
+    ret
+.fail:
+    stc
+    ret
 
 ; Verify CPUID, MSR, PAE and long-mode support before touching EFER.
 cpu_check:
@@ -172,12 +284,10 @@ long_mode:
 BITS 16
 boot_drive: db 0
 saved_flags: dd 0
-mode_list_off: dw 0
-mode_list_seg: dw 0
-candidate_mode: dw 0
+fb_address: dd 0
 disk_msg: db 'FELSOBlood: kernel read failed', 0
 cpu_msg: db 'FELSOBlood: CPU needs CPUID, MSR, PAE and x86-64', 0
-video_msg: db 'FELSOBlood: VGA mode 13h failed', 0
+video_msg: db 'FELSOBlood: BGA/PCI linear framebuffer unavailable', 0
 align 8
 kernel_dap:
     db 0x10, 0
