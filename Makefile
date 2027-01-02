@@ -22,7 +22,7 @@ ISO_ROOT := $(BUILD)/iso-root
 KERNEL_ELF := $(BUILD)/kernel.elf
 ISO := $(BUILD)/felsoblood.iso
 
-CFLAGS := -std=c11 -O2 -Wall -Wextra -Werror -ffreestanding -fno-pie -fno-stack-protector -fno-builtin -m64 -mno-red-zone -mgeneral-regs-only -Ikernel/include -Ikernel/drivers/video
+CFLAGS := -std=c11 -O2 -Wall -Wextra -Werror -ffreestanding -fno-pie -fno-stack-protector -fno-builtin -m64 -mcmodel=kernel -mno-red-zone -mgeneral-regs-only -Ikernel/include -Ikernel/drivers/video
 LDFLAGS := -m elf_x86_64 -nostdlib -z max-page-size=0x1000 -T kernel/linker.ld
 
 KERNEL_OBJECTS := \
