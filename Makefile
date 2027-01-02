@@ -43,7 +43,7 @@ $(BUILD):
 	mkdir -p $@
 
 # Fetch the pinned Limine source only when needed. Reuse a valid checkout.
-$(LIMINE_DIR)/.built: | $(BUILD)
+$(LIMINE_DIR)/.built: Makefile | $(BUILD)
 	@set -eu; \
 	command -v $(GIT) >/dev/null; \
 	command -v make >/dev/null; \
