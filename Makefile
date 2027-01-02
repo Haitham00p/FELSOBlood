@@ -41,6 +41,7 @@ $(LIMINE_DIR)/.built: | $(BUILD)
 	command -v autoconf >/dev/null
 	command -v automake >/dev/null
 	command -v patch >/dev/null
+	rm -rf $(LIMINE_DIR) $(LIMINE_PREFIX)
 	$(GIT) clone --depth=1 --branch $(LIMINE_BRANCH) https://github.com/limine-bootloader/limine.git $(LIMINE_DIR)
 	cd $(LIMINE_DIR) && ./bootstrap
 	cd $(LIMINE_DIR) && ./configure --prefix="$(abspath $(LIMINE_PREFIX))" --enable-bios --enable-bios-cd
@@ -103,7 +104,6 @@ check: $(ISO)
 	test -s $(ISO_ROOT)/boot/kernel.elf
 	test -s $(ISO_ROOT)/boot/limine/limine.conf
 	test -s $(ISO_ROOT)/boot/limine/limine-bios.sys
-	$(LIMINE_PREFIX)/bin/limine bios-install --help >/dev/null 2>&1 || true
 
 clean:
 	rm -rf $(BUILD)
