@@ -329,6 +329,11 @@ protected_mode:
     shr eax, 21
     test ecx, ecx
     jz .paging_error
+    mov edx, eax
+    shr edx, 21
+    add edx, ecx
+    cmp edx, 2048
+    ja .paging_error
     lea edi, [0xB000 + eax * 8]
 .mark_fb_uc:
     or dword [edi], 0x18       ; PCD | PWT => PAT entry 3 (UC by reset default)
@@ -348,6 +353,11 @@ protected_mode:
     or eax, 1 << 31
     mov cr0, eax
     jmp CODE64:long_mode
+
+.paging_error:
+    cli
+    hlt
+    jmp .paging_error
 
 BITS 64
 long_mode:
